@@ -1,0 +1,252 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Pedidos Miguel Lanches</title>
+<style>
+:root{--bg:#fbf6ea;--card:#fff;--ink:#17130f;--mut:#6d6355;--red:#c8070d;--gold:#f6c146;--ln:#e8dcc0;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#171310;--card:#231d18;--ink:#f7efe0;--mut:#b7ab98;--ln:#40362a;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif;padding-bottom:90px}
+header{background:#17130f;color:var(--gold);padding:14px;font:italic 800 26px Georgia,serif;border-bottom:4px solid var(--red);text-align:center}
+nav{position:sticky;top:0;background:var(--bg);display:flex;gap:6px;overflow-x:auto;padding:10px;border-bottom:1px solid var(--ln)}
+button,select,input,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--ln);border-radius:8px;padding:10px}
+input,textarea,.full{width:100%;margin-top:8px}
+nav button{white-space:nowrap}.on,.pri{background:var(--red);color:#fff;border-color:var(--red);font-weight:700}
+main{max-width:640px;margin:auto;padding:0 12px}h2{font-family:Georgia,serif;margin:18px 0 6px}
+.it{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--ln);padding:10px 0}.it div{flex:1}small{display:block;color:var(--mut)}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:12px;background:#17130f}#bar button{width:100%}
+dialog{width:min(600px,96vw);max-height:92vh;background:var(--bg);color:var(--ink);border:2px solid var(--gold);border-radius:12px;padding:14px}
+label.c{display:inline-block;margin:4px 10px 4px 0}label.c input{width:auto;margin:0 4px 0 0}
+#print{display:none}#rev pre{background:#fff;color:#000;padding:8px;font:12px monospace;white-space:pre-wrap}
+@media print{body>*{display:none}#print{display:block;color:#000;font:12px monospace;margin:0;white-space:pre-wrap}body{padding:0;background:#fff}}
+</style></head><body>
+<header>Miguel Lanches</header><nav id="nav"></nav><div style="max-width:640px;margin:auto;padding:0 12px"><input id="busca" type="search" placeholder="🔍 Pesquisar no cardápio" aria-label="Pesquisar no cardápio"></div><main id="list"></main>
+<div id="bar"><button class="pri" id="open"></button></div>
+<dialog id="opt"></dialog><dialog id="cart"></dialog><dialog id="rev"></dialog><pre id="print"></pre>
+<script>
+const P=s=>s.trim().split("\n").map(l=>l.split("|"));
+const C={
+"Sanduíches":[null,P(`Miguel Burg|15|Hambúrguer, bacon, queijo, presunto, ovo, alface, tomate, molho especial
+Miguel Cheddar|13|Hambúrguer, cheddar, ovo, alface, tomate, molho
+Miguel Bacon|13|Hambúrguer, mussarela, bacon, alface, tomate, molho
+Miguel Bauru Especial|13|Hambúrguer, mussarela, presunto, ovo, alface, milho, tomate, molho
+Miguel Burg Calabresa|16|Hambúrguer, calabresa, ovo, mussarela, presunto, alface, tomate, molho
+Miguel Burg Frango|15|Hambúrguer, frango, queijo, bacon, alface, tomate, molho
+Miguel Burg Frango Catupiry|18|Frango, ovo, milho, catupiry, bacon, alface, tomate, molho
+Miguel X-Tudo Burg|16|Hambúrguer, mussarela, calabresa, bacon, presunto, ovo, alface, milho, tomate, molho
+Miguel Burg Duplo|20|2 hambúrgueres, 2 ovos, queijo, presunto, bacon, salsicha, milho, alface, cebola, tomate, molho
+Miguel Burg Sertanejo|20|Carne de sol, queijo coalho, ovo, milho, tomate, cebola, alface, molho
+Miguel Burg da Casa|17|Hambúrguer, mussarela, presunto, ovo, salsicha, milho, alface, tomate, molho
+Miguel Quarteirão Burg|24|Hambúrguer, mussarela, presunto, ovo, salsicha, milho, alface, tomate, molho
+Miguel Burg Simples|10|Hambúrguer, mussarela, alface, tomate, molho
+Miguel Dogão|6|Salsicha, carne moída, milho, frango, batata palha, queijo ralado, molho
+Miguel Dogão Tradicional|8|Salsicha, carne moída, vinagrete, batata palha, queijo ralado`)],
+"Pizzas (sem meio a meio)":[["Média","Grande"],P(`Moda da Casa|28|35
+Mussarela|25|33
+Frango|25|33
+Mista|25|33
+Calabresa|28|35
+Quatro Queijos|25|33
+Frango c/ Catupiry|28|35
+Frango c/ Bacon|30|36
+Frango c/ Cheddar|28|35
+Portuguesa|28|35
+Sertaneja|33|40
+Americana|30|36
+Mussarela c/ Catupiry|28|33
+Mussarela c/ Cheddar|28|33
+Calabresa c/ Catupiry|30|36
+Calabresa c/ Cheddar|30|36
+Carne de Sol c/ Catupiry|33|40
+Carne de Sol c/ Cheddar|33|40
+Frango c/ Catupiry e Bacon|33|38
+Frango c/ Catupiry e Cheddar|30|36
+Calabresa, Mussarela e Cheddar|30|36
+Calabresa, Ovo, Cebola e Mussarela|33|38
+Miguel Suprema|33|40
+Frango c/ Milho Verde|30|36
+Doce Mesclada|33|40
+Doce Sensação Chocolate Preto|33|40`)],
+"Pastéis":[["Média","Grande"],P(`Mussarela|9|11
+Frango|9|11
+Frango c/ Queijo|10|12
+Frango c/ Bacon|12|13
+Frango c/ Catupiry|10|12
+Frango c/ Cheddar|10|12
+Frango c/ Milho|10|12
+Queijo c/ Presunto|10|12
+Calabresa|9|11
+Calabresa c/ Queijo|10|13
+Sertanejo|12|14
+Pizza|11|13
+Bacon c/ Queijo|12|14
+Carne de Sol c/ Catupiry|12|14
+Carne de Sol c/ Cheddar|12|14
+Carne de Sol c/ Queijo Coalho|13|15
+Carne de Sol c/ Bacon|13|15
+Bacon c/ Cheddar|12|14
+Quatro Queijos|12|14
+Chinês|12|14
+Doce Romeu e Julieta|12|14
+Doce Chocolate Branco|12|14
+Doce Chocolate Preto|12|14
+Doce Chocolate Preto c/ Queijo|12|15`)],
+"Petiscos":[null,P(`Frango Crocante c/ Fritas|40
+Miguel Filé c/ Fritas|43
+Calabresa c/ Fritas|40`)],
+"Porções":[["Média","Grande"],P(`Batata c/ Cheddar|15|19
+Batata c/ Bacon|16|19
+Batata Tradicional|14|18
+Batata Cheddar e Bacon|17|20
+Batata Cheddar e Calabresa|17|20
+Batata Calabresa|15|19`)],
+"Açaí e Cremes":[["200ml","300ml","500ml"],P(`Açaí|10|14|18
+Creme|10|14|18`)],
+"Milk-shake":[["300ml","500ml"],P(`Milk-shake|15|18`)],
+"Bebidas":[null,P(`Suco na água 300ml|6
+Suco na água 500ml|8
+Suco ao leite 300ml|8
+Suco ao leite 500ml|10
+Jarra de suco na água|18
+Jarra de suco ao leite|22
+Laranja natural 300ml|7
+Laranja natural 500ml|9
+Laranja natural jarra 1L|22
+Guaraná 1 litro|10
+Pepsi 1 litro|10
+Coca-Cola 1 litro|12
+Coca-Cola Zero 1 litro|12
+Refrigerante lata|6`)]};
+const L=s=>s.split(",");
+const AC=L("Granola,Confetes,Leite em pó,Amendoim triturado,Jujuba,Ovomaltine,Chocoboll,Coco,Sucrilhos,Farinha láctea,Granulado,Leite condensado,Paçoca");
+const CR=L("Ovomaltine,Ninho,Morango,Amendoim,Cupuaçu");
+const MS=L("Chocolate,Ovomaltine,Morango,Ninho com Ovomaltine,Morango com Ovomaltine,Creme,Creme com Ovomaltine");
+const SU=L("Cajá,Uva,Morango,Acerola,Caju,Graviola,Goiaba,Maracujá,Cupuaçu,Abacaxi,Abacaxi c/ Hortelã,Siriguela,Jaca,Manga,Mangaba,Tangerina,Limão");
+const $=id=>document.getElementById(id);
+const R=c=>"R$ "+(c/100).toFixed(2).replace(".",",");
+const esc=s=>String(s).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const save=()=>{try{localStorage.setItem("ml",JSON.stringify(st))}catch(e){}};
+let st=load("ml",{cart:[],f:{},num:1,last:""}),cat=Object.keys(C)[0];
+const sum=()=>st.cart.reduce((a,i)=>a+i.p*i.q,0);
+const fee=()=>st.f.tipo==="Entrega"?Math.round((parseFloat(String(st.f.taxa||0).replace(",","."))||0)*100):0;
+
+const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+function draw(){
+ $("nav").innerHTML=Object.keys(C).map(k=>`<button class="${k==cat?"on":""}" data-c="${k}">${k}</button>`).join("");
+ const q=norm($("busca").value.trim());
+ const achados=Object.entries(C).flatMap(([k,[sz,l]])=>l.map((it,i)=>({k,sz,it,i}))).filter(x=>q?norm(x.k+" "+x.it.join(" ")).includes(q):x.k==cat);
+ $("list").innerHTML=`<h2>${q?"Resultado da pesquisa":cat}</h2>`+(achados.map(({k,sz,it,i})=>`<div class="it"><div><b>${it[0]}</b><small>${q?k+" · ":""}${sz?sz.map((s,j)=>s+" "+R(it[j+1]*100)).join(" · "):R(it[1]*100)+(it[2]?" · "+it[2]:"")}</small></div><button class="pri" data-k="${k}" data-a="${i}" aria-label="Adicionar ${it[0]}">+</button></div>`).join("")||"<p>Nada encontrado. Tente outra palavra.</p>");
+ $("open").textContent=`Ver pedido (${st.cart.reduce((a,i)=>a+i.q,0)}) · ${R(sum()+fee())}`;
+}
+function choose(i){
+ const [sz,items]=C[cat],it=items[i],n=it[0];
+ const fl=n=="Creme"?CR:n=="Milk-shake"?MS:/suco/i.test(n)?SU:null, ac=n=="Açaí"||n=="Creme";
+ $("opt").innerHTML=`<h2>${n}</h2>`+
+ (sz?`<select id="sz" class="full">${sz.map((s,j)=>`<option value="${j}">${s} - ${R(it[j+1]*100)}</option>`).join("")}</select>`:"")+
+ (fl?`<select id="fl" class="full">${fl.map(f=>`<option>${f}</option>`).join("")}</select>`:"")+
+ (ac?`<p>Até 3 acompanhamentos</p>`+AC.map(a=>`<label class="c"><input type="checkbox" value="${a}">${a}</label>`).join(""):"")+
+ `<input id="obs" placeholder="Observação (ex.: sem cebola)"><input id="qt" type="number" min="1" value="1" aria-label="Quantidade">
+ <button class="pri full" id="add">Adicionar ao pedido</button><button class="full" data-x>Cancelar</button>`;
+ $("opt").showModal();
+ $("opt").onchange=e=>{if(e.target.type=="checkbox"&&$("opt").querySelectorAll(":checked[type=checkbox]").length>3)e.target.checked=false};
+ $("add").onclick=()=>{
+  const j=sz?+$("sz").value:0;
+  const extra=[fl?$("fl").value:"",...[...$("opt").querySelectorAll("input:checked")].map(x=>x.value)].filter(Boolean).join(", ");
+  const pre=cat.startsWith("Pizza")?"Pizza ":cat=="Pastéis"?"Pastel ":"";
+  st.cart.push({n:pre+n+(sz?" ("+sz[j]+")":""),e:extra,o:$("obs").value.trim(),p:it[j+1]*100,q:Math.max(1,parseInt($("qt").value)||1)});
+  save();$("opt").close();draw();
+ };
+}
+const F=[["nome","Nome do cliente (obrigatório)"],["end","Endereço e referência (obrigatório)"],["taxa","Taxa de entrega (R$, obrigatório)"]];
+const sel=(k,o)=>`<select class="full" data-f="${k}">${o.map(v=>`<option ${st.f[k]==v?"selected":""}>${v}</option>`).join("")}</select>`;
+function cart(){
+ st.f.tipo??="";st.f.pag??="";st.f.larg??="58 mm";
+ $("cart").innerHTML=`<h2>Pedido nº ${st.num}</h2><select class="full" data-f="tipo" aria-label="Retirada ou entrega"><option value="">É Retirada ou Entrega?</option>${["Retirada","Entrega","Mesa"].map(v=>`<option ${st.f.tipo==v?"selected":""}>${v}</option>`).join("")}</select>`+(st.cart.length?st.cart.map((i,k)=>`<div class="it"><div><b>${i.q}x ${i.n}</b><small>${esc([i.e,i.o].filter(Boolean).join(" · "))}</small>${R(i.p*i.q)}</div><button data-q="${k}" data-d="-1">−</button><button data-q="${k}" data-d="1">+</button></div>`).join(""):"<p>Pedido vazio. Toque no + para adicionar.</p>")+
+ F.map(([k,t])=>`<input data-f="${k}" ${k=="taxa"?'inputmode="decimal"':""} placeholder="${t}" value="${esc(st.f[k]||"")}">`).join("")+
+ `<select class="full" data-f="pag" aria-label="Forma de pagamento"><option value="">Forma de pagamento (obrigatório)</option>${["Pix","Dinheiro","Cartão"].map(v=>`<option ${st.f.pag==v?"selected":""}>${v}</option>`).join("")}</select>`+`<input data-f="troco" inputmode="decimal" placeholder="Quanto o cliente vai dar? (R$)" aria-label="Valor em dinheiro do cliente" value="${esc(st.f.troco||"")}"><h2 id="tr"></h2><h2 id="tot">Total: ${R(sum()+fee())}</h2><small>Largura do papel</small>${sel("larg",["58 mm","80 mm"])}
+ <button class="pri full" data-r>Revisar pedido</button>
+ <button class="full" data-p="last">Reimprimir último pedido</button>
+ <button class="full" data-new>Finalizar e começar novo</button><button class="full" data-x>Voltar ao cardápio</button>`;
+ upd();
+}
+const dinheiro=()=>{const v=String(st.f.troco||"").replace("R$","").trim();return Math.round((parseFloat(v.includes(",")?v.replace(/\./g,"").replace(",","."):v)||0)*100)};
+function upd(){
+ const din=st.f.pag=="Dinheiro",v=dinheiro(),d=v-sum()-fee();
+ $("cart").querySelector('[data-f="troco"]').hidden=!din;
+ for(const k of ["end","taxa"])$("cart").querySelector(`[data-f="${k}"]`).hidden=st.f.tipo!="Entrega";
+ $("tot").textContent="Total: "+R(sum()+fee());
+ $("tr").textContent=st.f.pag=="Pix"?"Pix - Pago ✅":din&&v?(d<0?"Faltam "+R(-d):"Troco: "+R(d)):"";
+}
+function falta(){
+ const vazio=k=>!String(st.f[k]??"").trim(),ent=st.f.tipo=="Entrega";
+ const k=!st.f.tipo?"tipo":vazio("nome")?"nome":ent&&vazio("end")?"end":ent&&vazio("taxa")?"taxa":!st.f.pag?"pag":st.f.pag=="Dinheiro"&&dinheiro()<sum()+fee()?"troco":"";
+ if(!k)return false;
+ alert(!st.cart.length?"Adicione itens.":k=="nome"?"Digite o nome do cliente.":k=="tipo"?"Escolha Retirada ou Entrega.":k=="taxa"?"Digite a taxa de entrega.":k=="end"?"Preencha o endereço da entrega.":k=="pag"?"Escolha a forma de pagamento.":"Digite o valor em dinheiro, igual ou maior que o total.");
+ $("cart").querySelector(`[data-f="${k}"]`).focus();return true;
+}
+function receipt(){
+ const w=st.f.larg=="80 mm"?48:32,line="-".repeat(w),f=st.f,agora=new Date();
+ const wrap=x=>x.match(new RegExp(".{1,"+w+"}(\\s|$)|.{1,"+w+"}","g"))?.map(y=>y.trim()).join("\n")||"";
+ const mid=x=>" ".repeat(Math.max(0,(w-x.length)>>1))+x;
+ const row=(a,b)=>a+" ".repeat(Math.max(1,w-a.length-b.length))+b;
+ const t=[mid("MIGUEL LANCHES"),mid("COMPROVANTE DE PEDIDO"),"","PEDIDO: "+String(st.num).padStart(5,"0"),"DATA: "+agora.toLocaleDateString("pt-BR"),"HORA: "+agora.toLocaleTimeString("pt-BR").slice(0,5),"","MODALIDADE: "+f.tipo.toUpperCase(),"",wrap("CLIENTE: "+f.nome.trim().toUpperCase())];
+ if(f.tipo=="Entrega")t.push("",wrap("ENDEREÇO: "+f.end.trim().toUpperCase()));
+ t.push(line,"ITENS DO PEDIDO","");
+ st.cart.forEach(i=>{t.push(wrap(`${i.q}x ${i.n.toUpperCase()}`));if(i.e)t.push(wrap(" + "+i.e));if(i.o)t.push(wrap(" OBS: "+i.o));t.push(row("",R(i.p*i.q)))});
+ t.push(line,row("SUBTOTAL:",R(sum())));
+ if(f.tipo=="Entrega")t.push(row("TAXA ENTREGA:",R(fee())));
+ t.push("",row("TOTAL:",R(sum()+fee())),"",wrap("PAGAMENTO: "+f.pag.toUpperCase()+(f.pag=="Pix"?" - PAGO":"")));
+ if(f.pag=="Dinheiro")t.push(row("DINHEIRO:",R(dinheiro())),row("TROCO:",R(dinheiro()-sum()-fee())));
+ t.push(line,mid("OBRIGADO PELA PREFERÊNCIA!"),mid("VOLTE SEMPRE!"));
+ return t.join("\n");
+}
+let usbDev;
+async function usb(t){
+ try{
+  if(!navigator.usb)throw Error("este navegador não tem WebUSB");
+  usbDev=usbDev||(await navigator.usb.getDevices())[0]||await navigator.usb.requestDevice({filters:[]});
+  await usbDev.open();
+  if(!usbDev.configuration)await usbDev.selectConfiguration(1);
+  let n,ep;
+  for(const i of usbDev.configuration.interfaces){const e=i.alternate.endpoints.find(e=>e.direction=="out"&&e.type=="bulk");if(e){n=i.interfaceNumber;ep=e.endpointNumber;break}}
+  if(!ep)throw Error("saída de impressão não encontrada");
+  await usbDev.claimInterface(n);
+  const res=await usbDev.transferOut(ep,bytes(t));
+  if(res.status!="ok")throw Error("falha no envio");
+  await usbDev.close();
+  alert("Enviado para a impressora. Confira o cupom.");
+ }catch(e){try{await usbDev?.close()}catch(x){}usbDev=null;alert("Não imprimiu: "+e.message)}
+}
+function revisar(){
+ if(!st.cart.length)return alert("Adicione itens primeiro.");
+ if(falta())return;
+ $("rev").innerHTML=`<h2>Revisão do pedido</h2><pre>${esc(receipt())}</pre>
+ <button class="pri full" data-p="raw">Confirmar e imprimir (RawBT)</button>
+ <button class="full" data-p="usb">Confirmar e imprimir (USB direto)</button>
+ <button class="full" data-p="sys">Imprimir pelo sistema</button>
+ <button class="full" data-x>Corrigir pedido</button>
+ <button class="full" data-cancel>Cancelar pedido</button>`;
+ $("rev").showModal();
+}
+const bytes=t=>{const s="\x1b@"+t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^\x20-\x7e\n]/g," ").replace(/^ *MIGUEL LANCHES$/m,"\x1ba\x01\x1bE\x01\x1d!\x01MIGUEL LANCHES\x1d!\x00\x1bE\x00\x1ba\x00").replace(/^TOTAL:.*$/m,"\x1bE\x01$&\x1bE\x00")+"\n\n\n\n";return Uint8Array.from(s,c=>c.charCodeAt(0))};
+function print(m){
+ if(m=="last"){if(!st.last)return alert("Ainda não há pedido impresso.");m="raw";var t=st.last}
+ else{if(!st.cart.length)return alert("Adicione itens primeiro.");if(falta())return;const sig=JSON.stringify([st.num,st.cart,st.f]);if(st.sig==sig&&!confirm("Este pedido já foi enviado. Imprimir de novo?"))return;t=receipt();st.sig=sig;st.last=t;save()}
+ if(m=="raw")location.href="rawbt:base64,"+btoa(String.fromCharCode(...bytes(t)));
+ else if(m=="usb")usb(t);
+ else{$("print").textContent=t;$("rev").close();$("cart").close();window.print()}
+}
+document.onclick=e=>{
+ const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+ if(d.c){cat=d.c;$("busca").value="";draw()}
+ else if(d.a){cat=d.k;draw();choose(+d.a)}
+ else if(b.id=="open"){cart();$("cart").showModal()}
+ else if("x" in d)b.closest("dialog").close();
+ else if(d.q){const i=st.cart[d.q];i.q+=+d.d;if(i.q<1)st.cart.splice(d.q,1);save();cart();draw()}
+ else if(d.p)print(d.p);
+ else if("r" in d)revisar();
+ else if("cancel" in d){if(confirm("Cancelar este pedido?")){st.cart=[];st.f={larg:st.f.larg};save();$("rev").close();$("cart").close();draw()}}
+ else if("new" in d&&!(st.cart.length&&falta())&&confirm("Apagar este pedido e começar outro?")){st.num++;st.cart=[];st.f={larg:st.f.larg};save();$("cart").close();draw()}
+};
+document.oninput=e=>{const k=e.target.dataset.f;if(!k)return;st.f[k]=e.target.value;save();upd();draw();if(k=="pag"&&e.target.value=="Dinheiro")$("cart").querySelector('[data-f="troco"]').focus()};
+$("busca").oninput=draw;
+draw();
+</script></body></html>

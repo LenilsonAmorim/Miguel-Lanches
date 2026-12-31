@@ -372,7 +372,7 @@ const CFG={apiKey:"AIzaSyCOMdHRbzUC5-fwNhTIX1mCdc_FGKMCtos",authDomain:"miguel-l
 let db,user=null,pend={},ocupado=false,erro="",online=false,trava;
 function status(){
  const n=Object.keys(st.out||{}).length,f=Object.keys(pend).length;
- $("link").textContent=erro?"⚠️ "+erro:!st.ligado?"🔗 Toque para ligar os celulares":!db?"⚠️ Sem internet. Recarregue a página":!user?"⚠️ Toque para entrar":!online?"📴 Sem conexão"+(n?" · "+n+" esperando envio":""):st.printer?"🖨️ Impressora"+(f?" · "+f+" na fila":" aguardando pedidos"):n?"⏳ Enviando "+n:"✅ Conectado à impressora";
+ $("link").textContent=erro?"⚠️ "+erro:!st.ligado?"🔗 Toque para ligar os celulares":!db?"⚠️ Sem internet. Recarregue a página":!user?"⚠️ Toque para entrar":!online?"📴 Sem conexão"+(n?" · "+n+" esperando envio":""):st.printer&&!temUsb?"⚠️ Impressora não conectada · toque aqui":st.printer?"🖨️ Impressora"+(f?" · "+f+" na fila":" aguardando pedidos"):n?"⏳ Enviando "+n:"☁️ Internet OK · pedidos vão para o celular da impressora";
 }
 function enfileirar(vias){
  const k=Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -429,7 +429,7 @@ function nuvem(){
   $("imp").onchange=e=>{st.printer=e.target.checked;erro="";save();escutar();status();nuvem()};
   $("sair").onclick=()=>{st.ligado=false;st.printer=false;save();db.ref("fila").off();firebase.auth().signOut();$("nuv").close()};
   if(st.printer){
-   $("aut").onclick=async()=>{try{usbDev=await navigator.usb.requestDevice({filters:[]});erro="";status();rodar();aviso("Impressora autorizada.")}catch(e){aviso("Não autorizou: "+e.message)}};
+   $("aut").onclick=async()=>{try{usbDev=await navigator.usb.requestDevice({filters:[]});erro="";verUsb();rodar();aviso("Impressora autorizada.")}catch(e){aviso("Não autorizou: "+e.message)}};
    $("tst").onclick=()=>usbSend("TESTE MIGUEL LANCHES\nImpressora ligada!").catch(e=>aviso("Não imprimiu: "+e.message));
   }
  }else $("ent").onclick=()=>{
@@ -439,6 +439,11 @@ function nuvem(){
  if(!$("nuv").open)$("nuv").showModal();
 }
 $("link").onclick=nuvem;
+let temUsb=false;
+async function verUsb(){try{temUsb=(await navigator.usb.getDevices()).length>0}catch(e){temUsb=false}status()}
+navigator.usb?.addEventListener("connect",()=>{verUsb();rodar()});
+navigator.usb?.addEventListener("disconnect",()=>{usbDev=null;verUsb()});
+verUsb();
 $("gate").hidden=!!st.ligado;
 $("gb").onclick=()=>{
  if(!db)return aviso("Sem internet. Recarregue a página.");

@@ -253,24 +253,28 @@ function quebra(x){
 }
 const curto=n=>n.replace(/^(Pizza|Pastel) (.*) \((Média|Grande)\)$/,(a,t,s,z)=>t+" "+z[0]+" "+s).replace(/[()]/g,"");
 function cupom(){
- const f=st.f,sep="=".repeat(16),val=(r,v)=>{const x=R(v);return r.length+x.length<16?r+x.padStart(16-r.length):r+"\n"+x.padStart(16)},ent=f.tipo=="Entrega",tot=sum()+fee();
- const t=[" MIGUEL LANCHES",sep];
- t.push(quebra("PEDIDO: "+st.num+" "+new Date().toLocaleTimeString("pt-BR").slice(0,5)));
- if(f.nome?.trim())t.push(quebra("CLIENTE: "+f.nome.toUpperCase()));
- st.cart.forEach((i,k)=>{if(k)t.push("-".repeat(16));t.push(quebra(i.q+"x "+curto(i.n).toUpperCase().replace(/^MIGUEL /,"")));if(i.e)t.push(quebra("+ "+i.e.toUpperCase()));if(i.o)t.push(quebra("OBS: "+i.o.toUpperCase()))});
+ const f=st.f,sep="=".repeat(16),tra="-".repeat(16),ent=f.tipo=="Entrega",tot=sum()+fee(),d=new Date(),z=n=>String(n).padStart(2,"0");
+ const val=(r,v)=>{const x="R$"+(v/100).toFixed(2).replace(".",",").padStart(5),l=r.padEnd(9)+x;return l.length<=16?l:r+"\n"+x.padStart(16)};
+ const t=[" MIGUEL LANCHES",sep,quebra("PEDIDO: #"+st.num),z(d.getDate())+"/"+z(d.getMonth()+1)+" - "+z(d.getHours())+":"+z(d.getMinutes()),quebra("*** "+f.tipo.toUpperCase()+" ***")];
+ if(f.nome?.trim())t.push(quebra(f.nome.toUpperCase()));
+ st.cart.forEach(i=>{
+  const m=i.n.match(/^(Pizza|Pastel) (.*) \((Média|Grande)\)$/);
+  t.push(tra,quebra(i.q+"x "+(m?m[1]+" "+m[3][0]:i.n.replace(/[()]/g,"")).toUpperCase().replace(/^MIGUEL /,"")));
+  if(m)t.push(quebra(m[2].replace(/[()]/g,"").toUpperCase()).replace(/^/gm,"  "));
+  if(i.e)t.push(quebra("+ "+i.e.toUpperCase()));
+  if(i.o)t.push(quebra(">OBS: "+i.o.toUpperCase()));
+ });
  t.push(sep);
- if(ent)t.push(quebra(f.end.toUpperCase()));else t.push(f.tipo.toUpperCase());
- t.push(sep);
+ if(ent)t.push(val("SUBTOTAL",sum()),val("ENTREGA",fee()));
+ t.push(val("TOTAL",tot),sep);
  if(f.tipo=="Mesa")t.push(quebra("AINDA VAI PAGAR"));
  else if(f.pag=="No local")t.push(quebra("AINDA VAI PAGAR NO LOCAL"));
  else{
-  t.push(quebra("PAGAMENTO: "+f.pag.toUpperCase()));
-  t.push(f.pag=="Pix"&&f.pago=="sim"?quebra("JA PAGO - NAO COBRAR"):"A COBRAR");
-  if(f.pag=="Dinheiro")t.push(val("PAGA COM:",dinheiro()),val("LEVAR TROCO:",dinheiro()-tot));
+  t.push(quebra("PAG: "+f.pag.toUpperCase()));
+  t.push(f.pag=="Pix"&&f.pago=="sim"?quebra("JA PAGO - NAO COBRAR"):" ** A COBRAR **");
+  if(f.pag=="Dinheiro"&&dinheiro()>0)t.push(val("PAGA COM",dinheiro()),val("TROCO",dinheiro()-tot));
  }
- t.push(sep);
- if(ent)t.push(val("TAXA ENTREGA:",fee()));
- t.push(val("TOTAL:",tot));
+ if(ent)t.push(sep,...f.end.trim().split(/[\s,;.-]*(?=\bref\b)|\n/i).filter(Boolean).map(x=>quebra(x.toUpperCase())));
  return t.join("\n");
 }
 let usbDev;

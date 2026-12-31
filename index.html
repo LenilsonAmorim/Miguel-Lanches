@@ -137,7 +137,7 @@ const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 let M=get("mlMenu")||Object.entries(C).map(([c,[sz,l]])=>({c,s:sz||[],items:l.map(x=>({n:x[0],p:x.slice(1,1+(sz?sz.length:1)).map(Number),d:sz?"":x[2]||"",f:x[0]=="Creme"?CR:x[0]=="Milk-shake"?MS:/suco/i.test(x[0])?SU:[],a:x[0]=="Açaí"||x[0]=="Creme"?AC:[]}))}));
 {const g=M.find(g=>g.c=="Sanduíches");if(g&&!st.bauru){if(!g.items.some(i=>i.n=="Bauru Simples"))g.items.unshift({n:"Bauru Simples",p:[10],d:"",f:[],a:[]});st.bauru=1;if(get("mlMenu"))try{localStorage.setItem("mlMenu",JSON.stringify(M))}catch(e){}save()}}
-const saveMenu=()=>{try{localStorage.setItem("mlMenu",JSON.stringify(M))}catch(e){aviso("Não consegui salvar o cardápio.")}};
+const saveMenu=()=>{if(db&&user)db.ref("cardapio").set(JSON.stringify(M)).catch(()=>aviso("O cardápio não foi enviado aos outros celulares."));try{localStorage.setItem("mlMenu",JSON.stringify(M))}catch(e){aviso("Não consegui salvar o cardápio.")}};
 const preco=(g,it)=>g.s.length?g.s.map((z,j)=>z+" "+R(it.p[j]*100)).join(" · "):R(it.p[0]*100);
 function draw(){
  if(!M.some(g=>g.c==cat))cat=M[0]?.c||"";
@@ -215,7 +215,7 @@ const F=[["nome","Nome do cliente (obrigatório)"],["end","Endereço e referênc
 const sel=(k,o)=>`<select class="full" data-f="${k}">${o.map(v=>`<option ${st.f[k]==v?"selected":""}>${v}</option>`).join("")}</select>`;
 function cart(){
  st.f.tipo??="";st.f.pag??="";if(st.f.tipo=="Retirada"&&!st.f.pag){st.f.pag="No local";st.f.auto=1}st.f.larg??="58 mm";
- $("cart").innerHTML=`<h2>Pedido nº ${st.num}</h2><div class="tp">${["Retirada","Entrega","Mesa"].map(v=>`<button data-tipo="${v}" aria-pressed="${st.f.tipo==v}" class="${st.f.tipo==v?"on":st.f.tipo?"off":""}">${v}</button>`).join("")}</div>`+(st.cart.length?st.cart.map((i,k)=>`<div class="it"><div><b>${i.q}x ${esc(i.n)}</b><small>${esc([i.e,i.o].filter(Boolean).join(" · "))}</small>${R(i.p*i.q)}</div><button data-q="${k}" data-d="-1">−</button><button data-q="${k}" data-d="1">+</button></div>`).join(""):"<p>Pedido vazio. Toque no + para adicionar.</p>")+
+ $("cart").innerHTML=`<h2>Novo pedido</h2><div class="tp">${["Retirada","Entrega","Mesa"].map(v=>`<button data-tipo="${v}" aria-pressed="${st.f.tipo==v}" class="${st.f.tipo==v?"on":st.f.tipo?"off":""}">${v}</button>`).join("")}</div>`+(st.cart.length?st.cart.map((i,k)=>`<div class="it"><div><b>${i.q}x ${esc(i.n)}</b><small>${esc([i.e,i.o].filter(Boolean).join(" · "))}</small>${R(i.p*i.q)}</div><button data-q="${k}" data-d="-1">−</button><button data-q="${k}" data-d="1">+</button></div>`).join(""):"<p>Pedido vazio. Toque no + para adicionar.</p>")+
  F.map(([k,t])=>`<input data-f="${k}" ${k=="taxa"?'inputmode="decimal"':""} placeholder="${t}" value="${esc(st.f[k]||"")}">`).join("")+
  `<select class="full" data-f="pag" aria-label="Forma de pagamento"><option value="">Forma de pagamento (obrigatório)</option>${["Pix","Dinheiro","Cartão","No local"].map(v=>`<option value="${v}" ${st.f.pag==v?"selected":""}>${v=="No local"?"Pagar no local":v}</option>`).join("")}</select>`+`<div class="tp" id="px">${[["sim","Pix pago"],["nao","Pix não pago"]].map(([v,n])=>`<button data-pago="${v}" class="${st.f.pago==v?"on":st.f.pago?"off":""}">${n}</button>`).join("")}</div>`+`<input data-f="troco" inputmode="decimal" placeholder="Quanto o cliente vai dar? (R$)" aria-label="Valor em dinheiro do cliente" value="${esc(st.f.troco||"")}"><h2 id="tr"></h2><h2 id="tot">Total: ${R(sum()+fee())}</h2><button class="pri full" data-r>Revisar pedido</button>
  <button class="full" data-x>Voltar</button>`;
@@ -253,24 +253,24 @@ function quebra(x){
 }
 const curto=n=>n.replace(/^(Pizza|Pastel) (.*) \((Média|Grande)\)$/,(a,t,s,z)=>t+" "+z[0]+" "+s).replace(/[()]/g,"");
 function cupom(){
- const f=st.f,sep="=".repeat(16),dir=v=>R(v).padStart(16),ent=f.tipo=="Entrega",tot=sum()+fee();
+ const f=st.f,sep="=".repeat(16),val=(r,v)=>{const x=R(v);return r.length+x.length<16?r+x.padStart(16-r.length):r+"\n"+x.padStart(16)},ent=f.tipo=="Entrega",tot=sum()+fee();
  const t=[" MIGUEL LANCHES",sep];
+ t.push(quebra("PEDIDO: "+st.num+" "+new Date().toLocaleTimeString("pt-BR").slice(0,5)));
  if(f.nome?.trim())t.push(quebra("CLIENTE: "+f.nome.toUpperCase()));
- t.push("PEDIDO:");
- st.cart.forEach(i=>{t.push(quebra(i.q+"x "+curto(i.n).toUpperCase()));if(i.e)t.push(quebra("+ "+i.e.toUpperCase()));if(i.o)t.push(quebra("OBS: "+i.o.toUpperCase()))});
- t.push(sep,"ENTREGA:",f.tipo.toUpperCase());
- if(ent)t.push("ENDERECO:",quebra(f.end.toUpperCase()));
+ st.cart.forEach((i,k)=>{if(k)t.push("-".repeat(16));t.push(quebra(i.q+"x "+curto(i.n).toUpperCase().replace(/^MIGUEL /,"")));if(i.e)t.push(quebra("+ "+i.e.toUpperCase()));if(i.o)t.push(quebra("OBS: "+i.o.toUpperCase()))});
+ t.push(sep);
+ if(ent)t.push(quebra(f.end.toUpperCase()));else t.push(f.tipo.toUpperCase());
  t.push(sep);
  if(f.tipo=="Mesa")t.push(quebra("AINDA VAI PAGAR"));
  else if(f.pag=="No local")t.push(quebra("AINDA VAI PAGAR NO LOCAL"));
  else{
   t.push(quebra("PAGAMENTO: "+f.pag.toUpperCase()));
   t.push(f.pag=="Pix"&&f.pago=="sim"?quebra("JA PAGO - NAO COBRAR"):"A COBRAR");
-  if(f.pag=="Dinheiro")t.push("PAGA COM:",dir(dinheiro()),"TROCO:",dir(dinheiro()-tot));
+  if(f.pag=="Dinheiro")t.push(val("PAGA COM:",dinheiro()),val("LEVAR TROCO:",dinheiro()-tot));
  }
  t.push(sep);
- if(ent)t.push("TAXA ENTREGA:",dir(fee()));
- t.push("TOTAL:",dir(tot));
+ if(ent)t.push(val("TAXA ENTREGA:",fee()));
+ t.push(val("TOTAL:",tot));
  return t.join("\n");
 }
 let usbDev;
@@ -294,7 +294,7 @@ function revisar(){
  if(!st.cart.length)return aviso("Adicione itens primeiro.");
  if(falta())return;
  const f=st.f,mesa=f.tipo=="Mesa",din=!mesa&&f.pag=="Dinheiro",ent=f.tipo=="Entrega";
- $("rev").innerHTML=`<h2>Pedido nº ${st.num}</h2><b>${esc(f.nome||"")}</b><small>${esc(f.tipo)}${ent?" · "+esc(f.end):""}</small>`+
+ $("rev").innerHTML=`<h2>Revisão do pedido</h2><b>${esc(f.nome||"")}</b><small>${esc(f.tipo)}${ent?" · "+esc(f.end):""}</small>`+
  st.cart.map(i=>`<div class="ri"><div><b>${i.q}x ${esc(i.n)}</b>${i.e?`<small>+ ${esc(i.e)}</small>`:""}${i.o?`<small><b>Obs: ${esc(i.o)}</b></small>`:""}</div><span>${R(i.p*i.q)}</span></div>`).join("")+
  `<div class="res">${ent?"Taxa de entrega: "+R(fee())+"<br>":""}${mesa?"Ainda vai pagar":"Pagamento: "+esc(f.pag)+(f.pag=="Pix"?(f.pago=="sim"?" (pago)":" (a cobrar)"):"")}${din?`<br>Recebe: ${R(dinheiro())}<br><b>Troco: ${R(dinheiro()-sum()-fee())}</b>`:""}<div class="tt"><span>Total</span><span>${R(sum()+fee())}</span></div></div>
  <button class="pri full" data-done>Concluir pedido</button>
@@ -321,10 +321,28 @@ function aba(n){
   [0,1,2].forEach(i=>$("t"+i).className=i==n?"on":"");
  if(n)abrirHist();scrollTo(0,0);
 }
-function concluir(){
- if(!st.cart.length||falta())return;
- const t=cupom();registrar(t);st.num++;st.cart=[];st.f={larg:st.f.larg};save();
- $("rev").close();$("cart").close();draw();aba(1);enviar(t);
+let enviando=false;
+async function concluir(){
+ if(enviando||!st.cart.length||falta())return;
+ if(!db||!user||!online)return aviso("Sem internet. O pedido continua aqui: tente de novo quando conectar.");
+ enviando=true;
+ try{
+  const r=await db.ref("num").transaction(n=>Math.max(n||0,st.num-1)+1);
+  st.num=r.snapshot.val();
+  const t=cupom(),o={num:st.num,data:new Date().toLocaleString("pt-BR"),status:"Em aberto",nome:st.f.nome||"",tipo:st.f.tipo,total:sum()+fee(),txt:t};
+  db.ref("pedidos/p"+o.num).set(o).catch(()=>aviso("O pedido nº "+o.num+" não foi salvo na nuvem. Confira as regras."));
+  st.num++;st.cart=[];st.f={larg:st.f.larg};save();
+  $("rev").close();$("cart").close();draw();aba(1);enviar(t);
+ }catch(e){aviso("Não consegui gerar o número. Confira a internet e as regras do Firebase.")}
+ enviando=false;
+}
+function sincronizar(){
+ const ped=db.ref("pedidos").orderByChild("num").limitToLast(300),car=db.ref("cardapio");
+ ped.off();car.off();
+ if(!user)return;
+ const falhou=()=>{erro="Sem permissão. Confira as regras.";status()};
+ ped.on("value",s=>{st.orders=Object.values(s.val()||{}).sort((a,b)=>b.num-a.num);save();if(vista)hist($("hq").value)},falhou);
+ car.on("value",s=>{if(s.val()){M=JSON.parse(s.val());try{localStorage.setItem("mlMenu",s.val())}catch(e){}draw()}else car.set(JSON.stringify(M))},falhou);
 }
 document.onclick=async e=>{
  const b=e.target.closest("button,[data-a]");if(!b)return;const d=b.dataset;
@@ -334,7 +352,7 @@ document.onclick=async e=>{
  else if("x" in d)b.closest("dialog").close();
  else if(d.q){const i=st.cart[d.q];i.q+=+d.d;if(i.q<1)st.cart.splice(d.q,1);save();cart();draw()}
  else if(d.tipo){st.f.tipo=d.tipo;if(d.tipo!="Retirada"&&st.f.auto){st.f.pag="";delete st.f.auto}save();cart();draw()}
- else if(d.st){const o=st.orders.find(o=>o.num==d.s);o.status=o.status==d.st?"Em aberto":d.st;save();hist($("hq").value)}
+ else if(d.st){const o=st.orders.find(o=>o.num==d.s);db.ref("pedidos/p"+o.num+"/status").set(o.status==d.st?"Em aberto":d.st).catch(()=>aviso("Não salvou o status."));save()}
  else if("done" in d)concluir();
  else if(d.aba)aba(+d.aba);
  else if("adm" in d)adm();
@@ -426,7 +444,7 @@ document.addEventListener("visibilitychange",()=>{acordado();if(!document.hidden
 if(window.firebase){
  firebase.initializeApp(CFG);db=firebase.database();
  db.ref(".info/connected").on("value",s=>{online=!!s.val();status();if(online)rodar()});
- firebase.auth().onAuthStateChanged(u=>{user=u;$("gate").hidden=!!u;if(!u){st.ligado=false;save()}else{st.ligado=true;save();Object.keys(st.out||{}).forEach(mandar)}escutar();status()});
+ firebase.auth().onAuthStateChanged(u=>{user=u;$("gate").hidden=!!u;if(!u){st.ligado=false;save()}else{st.ligado=true;save();Object.keys(st.out||{}).forEach(mandar)}escutar();sincronizar();status()});
 }
 status();
 </script></body></html>

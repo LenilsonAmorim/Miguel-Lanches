@@ -153,15 +153,18 @@ function choose(i){
  (g.s.length?`<select id="sz" class="full">${g.s.map((z,j)=>it.p[j]>0?`<option value="${j}">${esc(z)} - ${R(it.p[j]*100)}</option>`:"").join("")}</select>`:"")+
  (it.f.length?`<select id="fl" class="full">${opt(it.f)}</select>`:"")+
  (it.a.length?`<p>Até 3 acompanhamentos</p>`+it.a.map(v=>`<label class="c"><input type="checkbox" value="${esc(v)}">${esc(v)}</label>`).join(""):"")+
- `<input id="obs" placeholder="Observação (ex.: sem cebola)"><input id="qt" type="number" min="1" value="1" aria-label="Quantidade">
+ `<input id="obs" placeholder="Observação (ex.: sem cebola)">
+ <div class="tp" style="align-items:center;text-align:center"><button id="qm" aria-label="Diminuir" style="font-size:24px">−</button><b id="qt" style="flex:1;font-size:24px">1</b><button id="qp" aria-label="Aumentar" style="font-size:24px">+</button></div>
  <button class="pri full" id="add">Adicionar ao pedido</button><button class="full" data-x>Cancelar</button>`;
  $("opt").showModal();
  $("opt").onchange=e=>{if(e.target.type=="checkbox"&&$("opt").querySelectorAll("input:checked").length>3)e.target.checked=false};
+ const muda=d=>$("qt").textContent=Math.max(1,(+$("qt").textContent||1)+d);
+ $("qm").onclick=()=>muda(-1);$("qp").onclick=()=>muda(1);
  $("add").onclick=()=>{
   const j=g.s.length?+$("sz").value:0;
   const extra=[it.f.length?$("fl").value:"",...[...$("opt").querySelectorAll("input:checked")].map(x=>x.value)].filter(Boolean).join(", ");
   const pre=cat.startsWith("Pizza")?"Pizza ":cat=="Pastéis"?"Pastel ":"";
-  st.cart.push({n:pre+it.n+(g.s.length?" ("+g.s[j]+")":""),e:extra,o:$("obs").value.trim(),p:Math.round(it.p[j]*100),q:Math.max(1,parseInt($("qt").value)||1)});
+  st.cart.push({n:pre+it.n+(g.s.length?" ("+g.s[j]+")":""),e:extra,o:$("obs").value.trim(),p:Math.round(it.p[j]*100),q:Math.max(1,parseInt($("qt").textContent)||1)});
   save();$("opt").close();draw();
  };
 }

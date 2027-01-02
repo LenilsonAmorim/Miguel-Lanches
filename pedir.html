@@ -15,7 +15,7 @@ dialog{width:min(600px,96vw);max-height:92vh;background:var(--bg);color:var(--in
 label.c{display:inline-block;margin:4px 10px 4px 0}label.c input{width:auto;margin:0 4px 0 0}
 #print{display:none}.ri{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--ln)}.ri div{flex:1;font-size:18px}.ri span{white-space:nowrap}.tp{display:flex;gap:8px;margin:8px 0}.tp button{flex:1;padding:14px 4px}.tp .off{opacity:.35}h2:focus{outline:none}[hidden]{display:none!important}#gate{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto;padding:60px 24px;text-align:center}.res{margin:12px 0;line-height:1.6}.tt{display:flex;justify-content:space-between;font-size:24px;font-weight:800;margin:8px 0}
 @page{size:58mm auto;margin:0}@media print{body>*{display:none}#print{display:block;color:#000;font:bold 5mm/1.15 monospace;width:48mm;margin:0;white-space:pre-wrap}body{padding:0;background:#fff}}
-</style>
+[data-add]{min-height:72px;cursor:pointer}[data-add] button.pri{min-width:64px;min-height:64px;font-size:32px;flex:none}</style>
 <header>Miguel Lanches</header><div style="max-width:640px;margin:auto;padding:0 12px"><input id="busca" type="search" placeholder="🔍 Pesquisar qualquer produto"></div><nav id="nav"></nav><main id="menu">Carregando cardápio…</main>
 <div id="foot"><button id="ver" class="pri">Ver pedido</button></div>
 <dialog id="opt"></dialog><dialog id="ped"><h2>Seu pedido</h2><div id="cart"></div><div class="tp" id="modo"><button data-t="Entrega">🛵 Entrega</button><button data-t="Retirada">🏪 Retirada</button></div>
@@ -63,7 +63,7 @@ function draw(){
  $("ver").textContent=`Ver pedido (${cart.reduce((a,i)=>a+i.q,0)}) · ${R(t)}`;
 }
 $("busca").oninput=menu;
-document.onclick=e=>{const b=e.target.closest("[data-add],button");if(!b)return;const d=b.dataset;
+document.onclick=e=>{const b=e.target.closest("[data-add]")||e.target.closest("button");if(!b)return;const d=b.dataset;
  if(d.c){cat=M[d.c].c;$("busca").value="";menu();scrollTo(0,0)}
  if(d.add){const[a,c]=d.add.split("_"),g=M[a],it=g.items[c];sel={g,it};
   $("opt").innerHTML=`<h2>${esc(it.n)}</h2><small>${esc(it.d||"")}</small><select class="full" id="tam">${it.p.map((p,j)=>p>0?`<option value="${j}">${esc(g.s?.[j]||"")} ${R(p)}</option>`:"").join("")}</select>${it.f?.length?`<select class="full" id="sab">${it.f.map(x=>`<option>${esc(x)}</option>`).join("")}</select>`:""}<input class="full" id="obs" placeholder="Observação (ex.: sem cebola)" maxlength="80"><div class="tp" style="align-items:center"><button data-q="-1" aria-label="Menos">−</button><b id="qt" style="flex:1;text-align:center">1</b><button data-q="1" aria-label="Mais">+</button></div><button class="pri full" data-ok="1">Adicionar ao pedido</button><button class="full" data-x="1">Cancelar</button>`;$("opt").showModal()}

@@ -1,23 +1,59 @@
 <!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Miguel Lanches · Pedir</title>
-<style>body{margin:0;font-family:system-ui;background:#f4efe2;color:#17130e}header{background:#17130e;color:#e0ac3c;padding:18px;text-align:center;font:italic bold 28px serif;border-bottom:4px solid #b5070f}main{padding:14px;max-width:560px;margin:auto}.i{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #d5c8aa}small{display:block;color:#665}button,select,input{font:inherit;padding:12px;border-radius:8px;border:1px solid #cbb;box-sizing:border-box}button{background:#b5070f;color:#fff;font-weight:bold}.f{width:100%;margin:5px 0}</style>
-<header>Miguel Lanches</header><main><div id="menu">Carregando cardápio…</div><h2>Seu pedido</h2><div id="cart"></div>
-<input class="f" id="nome" placeholder="Seu nome" maxlength="40"><input class="f" id="fone" type="tel" placeholder="Telefone / WhatsApp" maxlength="20">
-<select class="f" id="tipo"><option>Entrega</option><option>Retirada</option></select><input class="f" id="end" placeholder="Rua, número e bairro" maxlength="120"><input class="f" id="ref" placeholder="Ponto de referência" maxlength="60">
-<select class="f" id="pag"><option>Pix</option><option>Dinheiro</option><option>Cartão</option></select><input class="f" id="troco" inputmode="decimal" placeholder="Troco para quanto?" maxlength="10">
-<p>A taxa de entrega é confirmada pela lanchonete.</p><button class="f" id="env">Enviar pedido</button><p id="av" role="status"></p></main>
+<style>
+:root{--bg:#fbf6ea;--card:#fff;--ink:#17130f;--mut:#6d6355;--red:#c8070d;--gold:#f6c146;--ln:#e8dcc0;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#171310;--card:#231d18;--ink:#f7efe0;--mut:#b7ab98;--ln:#40362a;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif;padding-bottom:170px}#foot{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:8px 12px;background:#17130f}#foot button{flex:1;padding:10px 4px;white-space:nowrap}
+header{background:#17130f;color:var(--gold);padding:14px;font:italic 800 26px Georgia,serif;border-bottom:4px solid var(--red);text-align:center}
+nav{position:sticky;top:0;background:var(--bg);display:flex;gap:6px;overflow-x:auto;padding:10px;border-bottom:1px solid var(--ln)}
+button,select,input,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--ln);border-radius:8px;padding:10px}
+input,textarea,.full{width:100%;margin-top:8px}
+nav button{white-space:nowrap}.on,.pri{background:var(--red);color:#fff;border-color:var(--red);font-weight:700}
+main{max-width:640px;margin:auto;padding:0 12px}h2{font-family:Georgia,serif;margin:18px 0 6px}
+.it{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--ln);padding:10px 0}.it div{flex:1}small{display:block;color:var(--mut)}
+#bar{position:fixed;left:0;right:0;bottom:62px;padding:12px;background:#17130f}#bar button{width:100%}
+dialog{width:min(600px,96vw);max-height:92vh;background:var(--bg);color:var(--ink);border:2px solid var(--gold);border-radius:12px;padding:14px}
+label.c{display:inline-block;margin:4px 10px 4px 0}label.c input{width:auto;margin:0 4px 0 0}
+#print{display:none}.ri{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--ln)}.ri div{flex:1;font-size:18px}.ri span{white-space:nowrap}.tp{display:flex;gap:8px;margin:8px 0}.tp button{flex:1;padding:14px 4px}.tp .off{opacity:.35}h2:focus{outline:none}[hidden]{display:none!important}#gate{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto;padding:60px 24px;text-align:center}.res{margin:12px 0;line-height:1.6}.tt{display:flex;justify-content:space-between;font-size:24px;font-weight:800;margin:8px 0}
+@page{size:58mm auto;margin:0}@media print{body>*{display:none}#print{display:block;color:#000;font:bold 5mm/1.15 monospace;width:48mm;margin:0;white-space:pre-wrap}body{padding:0;background:#fff}}
+</style>
+<header>Miguel Lanches</header><div style="max-width:640px;margin:auto;padding:0 12px"><input id="busca" type="search" placeholder="🔍 Pesquisar qualquer produto"></div><nav id="nav"></nav><main id="menu">Carregando cardápio…</main>
+<div id="foot"><button id="ver" class="pri">Ver pedido</button></div>
+<dialog id="opt"></dialog><dialog id="ped"><h2>Seu pedido</h2><div id="cart"></div><input class="full" id="nome" placeholder="Seu nome" maxlength="40"><input class="full" id="fone" type="tel" placeholder="Telefone / WhatsApp" maxlength="20">
+<select class="full" id="tipo"><option>Entrega</option><option>Retirada</option></select><input class="full" id="end" placeholder="Rua, número e bairro" maxlength="120"><input class="full" id="ref" placeholder="Ponto de referência" maxlength="60">
+<select class="full" id="pag"><option>Pix</option><option>Dinheiro</option><option>Cartão</option></select><input class="full" id="troco" inputmode="decimal" placeholder="Troco para quanto?" maxlength="10">
+<p>A taxa de entrega é confirmada pela lanchonete.</p><button class="pri full" id="env">Enviar pedido</button><p id="av" role="status"></p><button class="full" id="volta">← Continuar comprando</button></dialog>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
 const CFG={apiKey:"AIzaSyCOMdHRbzUC5-fwNhTIX1mCdc_FGKMCtos",authDomain:"miguel-lanches.firebaseapp.com",databaseURL:"https://miguel-lanches-default-rtdb.firebaseio.com",projectId:"miguel-lanches",appId:"1:560006857328:web:8f8372284262b2fe3e2ab5"};
 const $=i=>document.getElementById(i),R=v=>"R$ "+v.toFixed(2).replace(".",","),esc=s=>String(s).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
 let M=[],cart=[],enviando=false;
 firebase.initializeApp(CFG);const db=firebase.database();
-db.ref("cardapio").on("value",s=>{try{M=JSON.parse(s.val())||[]}catch(e){M=[]}
- $("menu").innerHTML=M.map((g,a)=>`<h2>${esc(g.c)}</h2>`+g.items.map((it,b)=>`<div class="i"><div><b>${esc(it.n)}</b><small>${esc(it.d||"")}</small>${it.f?.length?`<select id="f${a}_${b}">${it.f.map(x=>`<option>${esc(x)}</option>`).join("")}</select>`:""}</div><div>${it.p.map((p,j)=>p>0?`<button data-a="${a}" data-b="${b}" data-j="${j}">${esc(g.s?.[j]||"+")} ${R(p)}</button> `:"").join("")}</div></div>`).join("")).join("")||"Cardápio indisponível. Chame no WhatsApp."},()=>$("menu").textContent="Cardápio indisponível. Chame no WhatsApp.");
-function draw(){$("cart").innerHTML=cart.map((i,k)=>`<div class="i"><div><b>${i.q}x ${esc(i.n)} ${esc(i.s)}</b><small>${esc(i.e)}</small><input data-o="${k}" placeholder="Observação" maxlength="80" value="${esc(i.o)}"></div><div>${R(i.p*i.q)} <button data-m="${k}">−</button></div></div>`).join("")+`<h3>Itens: ${R(cart.reduce((a,i)=>a+i.p*i.q,0))}</h3>`}
-document.onclick=e=>{const d=e.target.dataset;
- if(d.a){const g=M[d.a],it=g.items[d.b],s=g.s?.[d.j]||"",x=$("f"+d.a+"_"+d.b)?.value||"",y=cart.find(i=>i.c==g.c&&i.n==it.n&&i.s==s&&i.e==x);y?y.q++:cart.push({c:g.c,n:it.n,s,e:x,o:"",q:1,p:it.p[d.j]});draw()}
- if(d.m){if(!--cart[d.m].q)cart.splice(d.m,1);draw()}};
-document.oninput=e=>{const k=e.target.dataset.o;if(k)cart[k].o=e.target.value};
+let cat="",sel;
+const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+db.ref("cardapio").on("value",s=>{try{M=JSON.parse(s.val())||[]}catch(e){M=[]}menu()},()=>$("menu").textContent="Cardápio indisponível. Chame no WhatsApp.");
+function menu(){
+ if(!M.some(g=>g.c==cat))cat=M[0]?.c||"";
+ $("nav").innerHTML=M.map((g,a)=>`<button class="${g.c==cat?"on":""}" data-c="${a}">${esc(g.c)}</button>`).join("");
+ const q=norm($("busca").value.trim());
+ const l=M.flatMap((g,a)=>g.items.map((it,b)=>({g,it,a,b}))).filter(x=>q?norm(x.g.c+" "+x.it.n+" "+(x.it.d||"")).includes(q):x.g.c==cat);
+ $("menu").innerHTML=`<h2>${q?"Resultado da pesquisa":esc(cat)}</h2>`+(l.map(({g,it,a,b})=>`<div class="it"><div><b>${esc(it.n)}</b><small>${it.p.map((p,j)=>p>0?esc((g.s?.[j]||"")+" "+R(p)):"").filter(Boolean).join(" · ")}${it.d?" · "+esc(it.d):""}</small></div><button class="pri" data-add="${a}_${b}" aria-label="Adicionar">+</button></div>`).join("")||"<p>Nada encontrado.</p>");
+}
+function draw(){
+ const t=cart.reduce((a,i)=>a+i.p*i.q,0);
+ $("cart").innerHTML=cart.map((i,k)=>`<div class="it"><div><b>${i.q}x ${esc(i.n)} ${esc(i.s)}</b><small>${esc(i.e)} ${esc(i.o)}</small></div><span>${R(i.p*i.q)}</span><button data-m="${k}" aria-label="Tirar um">−</button></div>`).join("")+`<div class="tt"><span>Itens</span><span>${R(t)}</span></div>`;
+ $("ver").textContent=`Ver pedido (${cart.reduce((a,i)=>a+i.q,0)}) · ${R(t)}`;
+}
+$("busca").oninput=menu;
+document.onclick=e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+ if(d.c){cat=M[d.c].c;$("busca").value="";menu();scrollTo(0,0)}
+ if(d.add){const[a,c]=d.add.split("_"),g=M[a],it=g.items[c];sel={g,it};
+  $("opt").innerHTML=`<h2>${esc(it.n)}</h2><small>${esc(it.d||"")}</small><select class="full" id="tam">${it.p.map((p,j)=>p>0?`<option value="${j}">${esc(g.s?.[j]||"")} ${R(p)}</option>`:"").join("")}</select>${it.f?.length?`<select class="full" id="sab">${it.f.map(x=>`<option>${esc(x)}</option>`).join("")}</select>`:""}<input class="full" id="obs" placeholder="Observação (ex.: sem cebola)" maxlength="80"><button class="pri full" data-ok="1">Adicionar</button><button class="full" data-x="1">Voltar</button>`;$("opt").showModal()}
+ if(d.ok){const{g,it}=sel,j=+$("tam").value;cart.push({c:g.c,n:it.n,s:g.s?.[j]||"",e:$("sab")?.value||"",o:$("obs").value.trim(),q:1,p:it.p[j]});$("opt").close();draw()}
+ if(d.x)$("opt").close();
+ if(d.m){if(!--cart[d.m].q)cart.splice(d.m,1);draw()}
+};
+$("ver").onclick=()=>{draw();$("ped").showModal()};
+$("volta").onclick=()=>$("ped").close();
 $("env").onclick=async()=>{const v=i=>$(i).value.trim(),av=m=>$("av").textContent=m;
  if(enviando)return;
  if(!cart.length||!v("nome")||!v("fone")||(v("tipo")=="Entrega"&&!v("end")))return av("Escolha os itens e preencha nome, telefone e endereço.");

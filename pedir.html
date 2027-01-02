@@ -16,7 +16,7 @@ label.c{display:inline-block;margin:4px 10px 4px 0}label.c input{width:auto;marg
 #print{display:none}.ri{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--ln)}.ri div{flex:1;font-size:18px}.ri span{white-space:nowrap}.tp{display:flex;gap:8px;margin:8px 0}.tp button{flex:1;padding:14px 4px}.tp .off{opacity:.35}h2:focus{outline:none}[hidden]{display:none!important}#gate{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto;padding:60px 24px;text-align:center}.res{margin:12px 0;line-height:1.6}.tt{display:flex;justify-content:space-between;font-size:24px;font-weight:800;margin:8px 0}
 @page{size:58mm auto;margin:0}@media print{body>*{display:none}#print{display:block;color:#000;font:bold 5mm/1.15 monospace;width:48mm;margin:0;white-space:pre-wrap}body{padding:0;background:#fff}}
 [data-add]{min-height:72px;cursor:pointer}[data-add] button.pri{min-width:64px;min-height:64px;font-size:32px;flex:none}</style>
-<header>Miguel Lanches<small style="font:12px system-ui;color:#fff">versão 2</small></header><div style="max-width:640px;margin:auto;padding:0 12px"><input id="busca" type="search" placeholder="🔍 Pesquisar qualquer produto"></div><nav id="nav"></nav><main id="menu">Carregando cardápio…</main>
+<header>Miguel Lanches<small style="font:12px system-ui;color:#fff">versão 4</small></header><div style="max-width:640px;margin:auto;padding:0 12px"><input id="busca" type="search" placeholder="🔍 Pesquisar qualquer produto"></div><nav id="nav"></nav><main id="menu">Carregando cardápio…</main>
 <div id="foot"><button id="ver" class="pri">Ver pedido</button></div>
 <dialog id="opt"></dialog><dialog id="ped"><h2>Seu pedido</h2><div id="cart"></div><div class="tp" id="modo"><button data-t="Entrega">🛵 Entrega</button><button data-t="Retirada">🏪 Retirada</button></div>
 <div id="dados" hidden><input class="full" id="nome" placeholder="Seu nome (opcional)" maxlength="40">
@@ -60,6 +60,7 @@ function menu(){
 function draw(){
  const t=itens(),l=(n,v,c)=>`<div class="${c}"><span>${n}</span><span>${v}</span></div>`;
  $("cart").innerHTML=cart.map((i,k)=>`<div class="it"><div><b>${i.q}x ${esc(i.n)} ${esc(i.s)}</b><small>${esc(i.e)} ${esc(i.o)}</small></div><span>${R(i.p*i.q)}</span><button data-m="${k}" aria-label="Tirar um">−</button></div>`).join("")+(taxa()?l("Itens",R(t),"it")+l("Taxa de entrega",R(taxa()),"it"):"")+l("Total",R(t+taxa()),"tt");
+ $("env").disabled=!cart.length;$("env").style.opacity=cart.length?1:.4;$("env").textContent=cart.length?"Enviar pedido":"Adicione um item para pedir";
  $("ver").textContent=`Ver pedido (${cart.reduce((a,i)=>a+i.q,0)}) · ${R(t)}`;
 }
 $("busca").oninput=menu;
@@ -78,12 +79,17 @@ $("ver").onclick=()=>{draw();$("ped").showModal()};
 $("bai").onclick=()=>{$("opt").innerHTML="<h2>Escolha o bairro</h2>"+Object.keys(TX).map(n=>`<button class="full" data-bairro="${n}">${n}</button>`).join("")+`<button class="full" data-x="1">Cancelar</button>`;$("opt").showModal()};
 $("pag").onchange=()=>{$("troco").hidden=$("pag").value!="Dinheiro"};
 function lerSalvo(){try{return JSON.parse(localStorage.getItem("mlCli"))}catch(e){return null}}
-function usarSalvo(){const c=lerSalvo(),ok=tipo=="Entrega"&&c&&c.end&&TX[c.bairro];
+function usarSalvo(){const c=lerSalvo();
  if(c&&c.nome&&!$("nome").value)$("nome").value=c.nome;
- $("salvo").hidden=!ok;if(!ok)return;
- $("end").value=c.end;bairro=c.bairro;$("ref").value=c.ref||"";$("bai").textContent="Bairro: "+bairro;$("ent").hidden=true;
- $("salvo").innerHTML=`<b>📍 Entregar no endereço salvo:</b><br>${esc(c.end)}<br>${esc(c.bairro)}${c.ref?"<br>Ref: "+esc(c.ref):""}<button class="full" id="trocar">Usar outro endereço</button>`;
- $("trocar").onclick=()=>{$("salvo").hidden=true;$("ent").hidden=false}}
+ $("salvo").hidden=true;
+ if(!(tipo=="Entrega"&&c&&c.end&&TX[c.bairro]))return;
+ $("opt").innerHTML=`<h2>A entrega vai ser neste endereço?</h2><p><b>📍 ${esc(c.end)}</b><br>${esc(c.bairro)}${c.ref?"<br>Ref: "+esc(c.ref):""}</p><button class="pri full" id="sim">Sim, entregar aqui</button><button class="full" id="nao">Não, outro endereço</button>`;
+ $("sim").onclick=()=>{$("end").value=c.end;bairro=c.bairro;$("ref").value=c.ref||"";$("bai").textContent="Bairro: "+bairro;$("ent").hidden=true;$("salvo").hidden=false;
+  $("salvo").innerHTML=`<b>📍 Entrega em:</b> ${esc(c.end)}, ${esc(c.bairro)}<button class="full" id="trocar">Usar outro endereço</button>`;
+  $("trocar").onclick=limpar;$("opt").close();draw()};
+ $("nao").onclick=()=>{limpar();$("opt").close()};
+ $("opt").showModal()}
+function limpar(){$("end").value="";$("ref").value="";bairro="";$("bai").textContent="Escolher bairro (obrigatório)";$("salvo").hidden=true;$("ent").hidden=false;draw()}
 $("volta").onclick=()=>$("ped").close();
 $("env").onclick=async()=>{const v=i=>$(i).value.trim(),av=m=>$("av").textContent=m,ent=tipo=="Entrega";
  if(enviando)return;

@@ -40,8 +40,14 @@ const manual=k=>LJ[k]&&LJ[k].dia==agora().dia?LJ[k].v:"auto";
 const aberta=()=>manual("loja")=="auto"?agora().h>=18:manual("loja")=="sim";
 const temChurras=()=>manual("churras")=="auto"?agora().w>=3&&agora().w<=6:manual("churras")=="sim";
 const fora=(c,n)=>(LJ.off||[]).includes(c)?"Não temos hoje":(LJ.off||[]).includes(c+"|"+n)?"Esgotado":c=="Churrasco"&&!temChurras()?"Indisponível hoje":"";
-db.ref("loja").on("value",s=>{LJ=s.val()||{};menu()},()=>{});
-setInterval(()=>menu(),60000);
+db.ref("loja").on("value",s=>{LJ=s.val()||{};trava();menu()},()=>{});
+const tv=document.createElement("div");
+tv.style.cssText="position:fixed;inset:0;z-index:99;background:#17130f;color:#f6c146;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:24px;touch-action:none";
+tv.innerHTML='<div style="font-size:90px">🕕</div><h1 style="font-size:52px;margin:10px 0">ESTAMOS FECHADOS</h1><p style="font-size:30px;color:#fff">Atendemos das<br><b>18h à 00h</b></p><p style="font:italic bold 28px serif">Miguel Lanches</p>';
+document.body.append(tv);
+function trava(){const f=!aberta();tv.style.display=f?"flex":"none";document.documentElement.style.overflow=f?"hidden":"";if(f){$("opt").close();$("ped").close()}}
+trava();
+setInterval(()=>{trava();menu()},15000);
 const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 db.ref("cardapio").on("value",s=>{try{M=JSON.parse(s.val())||[]}catch(e){M=[]}menu()},()=>$("menu").textContent="Cardápio indisponível. Chame no WhatsApp.");
 function menu(){

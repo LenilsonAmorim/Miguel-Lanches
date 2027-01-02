@@ -234,6 +234,7 @@ function upd(){
  $("tr").textContent=mesa?"Ainda vai pagar":din&&v?(d<0?"Faltam "+R(-d):"Troco: "+R(d)):"";
 }
 function falta(){
+ if(!st.cart.length){aviso("Adicione pelo menos um item.");return true}
  const vazio=k=>!String(st.f[k]??"").trim(),ent=st.f.tipo=="Entrega";
  const k=!st.f.tipo?"tipo":!ent&&vazio("nome")?"nome":ent&&vazio("end")?"end":ent&&vazio("taxa")?"taxa":st.f.tipo=="Mesa"?"":!st.f.pag?"pag":st.f.pag=="Pix"&&!st.f.pago?"pago":st.f.pag=="Dinheiro"&&dinheiro()<sum()+fee()?"troco":"";
  if(!k)return false;
@@ -528,4 +529,22 @@ if(db)firebase.auth().onAuthStateChanged(u=>{
  db.ref("loja").on("value",s=>{LJ=s.val()||{}});
  db.ref("cardapio").once("value").then(s=>{const m=s.exists()?JSON.parse(s.val()):M;if(!m.some(g=>g.c==CH.c)){m.push(CH);db.ref("cardapio").set(JSON.stringify(m))}});
 });
+
+/* fotos */
+const chave=k=>encodeURIComponent(k).replace(/\./g,"%2E");
+let FT={};
+const bf=document.createElement("button");bf.className="full";bf.textContent="Fotos do cardápio";$("link").after(bf);
+const df=document.createElement("dialog");document.body.append(df);
+const linha=(k,t)=>{const c=chave(k);return`<div class="it"><div>${FT[c]?`<img src="${esc(FT[c])}" alt="" width="56" height="56"> `:""}${esc(t)}<input type="file" accept="image/*" data-foto="${esc(c)}"></div>${FT[c]?`<button data-tirar="${esc(c)}">Remover</button>`:""}</div>`};
+function telaFotos(){const ab=[...df.querySelectorAll("details")].map(d=>d.open);
+ df.innerHTML="<h2>Fotos do cardápio</h2>"+M.map(g=>`<details><summary><b>${esc(g.c)}</b></summary>${linha(g.c,"Foto da categoria")}${g.items.map(x=>linha(g.c+"|"+x.n,x.n)).join("")}</details>`).join("")+`<button class="pri full" data-f="1">Fechar</button>`;
+ df.querySelectorAll("details").forEach((d,i)=>d.open=ab[i])}
+bf.onclick=()=>{telaFotos();df.showModal()};
+const falhou=()=>aviso("Não salvou a foto. Confira a internet e as regras.");
+df.onclick=e=>{const d=e.target.dataset;if(d.f)df.close();if(d.tirar)db.ref("fotos/"+d.tirar).remove().catch(falhou)};
+df.onchange=async e=>{const f=e.target.files?.[0],k=e.target.dataset.foto;if(!f||!k)return;
+ try{const im=await createImageBitmap(f),l=Math.min(im.width,im.height),c=document.createElement("canvas");c.width=c.height=360;
+  c.getContext("2d").drawImage(im,(im.width-l)/2,(im.height-l)/2,l,l,0,0,360,360);
+  await db.ref("fotos/"+k).set(c.toDataURL("image/jpeg",.7))}catch(x){falhou()}};
+if(db)firebase.auth().onAuthStateChanged(u=>{if(u)db.ref("fotos").on("value",s=>{FT=s.val()||{};if(df.open)telaFotos()})});
 </script></body></html>

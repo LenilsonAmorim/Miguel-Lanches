@@ -33,6 +33,15 @@ const TX={"Nova Cidade":3,"Cidade Nova":7,"Cidade da Esperança":6,"Lagoa Nova":
 const itens=()=>cart.reduce((a,i)=>a+i.p*i.q,0),taxa=()=>tipo=="Entrega"?TX[bairro]||0:0;
 firebase.initializeApp(CFG);const db=firebase.database();
 let cat="",sel;
+/* regras da loja */
+const agora=()=>{const d=new Date(new Date().toLocaleString("en-US",{timeZone:"America/Fortaleza"}));return{h:d.getHours(),w:d.getDay(),dia:d.toDateString()}};
+let LJ={};
+const manual=k=>LJ[k]&&LJ[k].dia==agora().dia?LJ[k].v:"auto";
+const aberta=()=>manual("loja")=="auto"?agora().h>=18:manual("loja")=="sim";
+const temChurras=()=>manual("churras")=="auto"?agora().w>=3&&agora().w<=6:manual("churras")=="sim";
+const fora=(c,n)=>(LJ.off||[]).includes(c)?"Não temos hoje":(LJ.off||[]).includes(c+"|"+n)?"Esgotado":c=="Churrasco"&&!temChurras()?"Indisponível hoje":"";
+db.ref("loja").on("value",s=>{LJ=s.val()||{};menu()},()=>{});
+setInterval(()=>menu(),60000);
 const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 db.ref("cardapio").on("value",s=>{try{M=JSON.parse(s.val())||[]}catch(e){M=[]}menu()},()=>$("menu").textContent="Cardápio indisponível. Chame no WhatsApp.");
 function menu(){
@@ -40,7 +49,7 @@ function menu(){
  $("nav").innerHTML=M.map((g,a)=>`<button class="${g.c==cat?"on":""}" data-c="${a}">${esc(g.c)}</button>`).join("");
  const q=norm($("busca").value.trim());
  const l=M.flatMap((g,a)=>g.items.map((it,b)=>({g,it,a,b}))).filter(x=>q?norm(x.g.c+" "+x.it.n+" "+(x.it.d||"")).includes(q):x.g.c==cat);
- $("menu").innerHTML=`<h2>${q?"Resultado da pesquisa":esc(cat)}</h2>`+(l.map(({g,it,a,b})=>`<div class="it" data-add="${a}_${b}" style="cursor:pointer"><div><b>${esc(it.n)}</b><small>${it.p.map((p,j)=>p>0?esc((g.s?.[j]||"")+" "+R(p)):"").filter(Boolean).join(" · ")}${it.d?" · "+esc(it.d):""}</small></div><button class="pri" aria-label="Adicionar">+</button></div>`).join("")||"<p>Nada encontrado.</p>");
+ $("menu").innerHTML=(aberta()?"":"<p><b>🕕 Estamos fechados. Atendemos das 18h à 00h.</b></p>")+`<h2>${q?"Resultado da pesquisa":esc(cat)}</h2>`+(cat=="Churrasco"&&!q?"<p>🔥 Churrasco de quarta a sábado.</p>":"")+(l.map(({g,it,a,b})=>`<div class="it" ${fora(g.c,it.n)?'style="opacity:.5"':`data-add="${a}_${b}" style="cursor:pointer"`}><div><b>${esc(it.n)}</b><small>${it.p.map((p,j)=>p>0?esc((g.s?.[j]||"")+" "+R(p)):"").filter(Boolean).join(" · ")}${it.d?" · "+esc(it.d):""}</small></div>${fora(g.c,it.n)?`<b>${fora(g.c,it.n)}</b>`:`<button class="pri" aria-label="Adicionar">+</button>`}</div>`).join("")||"<p>Nada encontrado.</p>");
 }
 function draw(){
  const t=itens(),l=(n,v,c)=>`<div class="${c}"><span>${n}</span><span>${v}</span></div>`;
@@ -67,6 +76,9 @@ $("env").onclick=async()=>{const v=i=>$(i).value.trim(),av=m=>$("av").textConten
  if(enviando)return;
  const falta=!cart.length?"os itens":ent&&!v("end")?"o endereço":ent&&!bairro?"o bairro":!v("pag")?"a forma de pagamento":"";
  if(falta)return av("Falta "+falta+".");
+ if(!aberta())return av("Estamos fechados. Atendemos das 18h à 00h.");
+ const sem=cart.filter(i=>fora(i.c,i.n)).map(i=>i.n);
+ if(sem.length)return av("Tire do pedido (indisponível): "+sem.join(", "));
  const troco=v("pag")=="Dinheiro"?v("troco"):"",total=itens()+taxa(),pg=v("pag")=="Cartão"?"Crédito/Débito":v("pag");
  const txt=["*Pedido - Miguel Lanches*",tipo.toUpperCase(),v("nome")&&"Nome: "+v("nome"),"",...cart.map(i=>`${i.q}x ${i.n} ${i.s} ${i.e}`.trim()+(i.o?` (${i.o})`:"")+" - "+R(i.p*i.q)),"",ent&&"Endereço: "+v("end"),ent&&"Bairro: "+bairro,ent&&v("ref")&&"Referência: "+v("ref"),ent&&"Taxa de entrega: "+R(taxa()),"Total: "+R(total),"Pagamento: "+pg,troco&&"Troco para: R$ "+troco].filter(x=>x!==false&&x!==undefined).join("\n").replace(/\n{3,}/g,"\n\n");
  const url="https://wa.me/"+WHATS+"?text="+encodeURIComponent(txt);

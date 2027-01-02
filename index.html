@@ -489,8 +489,7 @@ if(db)firebase.auth().onAuthStateChanged(u=>{
  db.ref("online").off();onl={};verOnline();
  if(!u)return;
  db.ref("online").on("value",s=>{const n=Object.keys(onl).length;onl=s.val()||{};verOnline();if(Object.keys(onl).length>n)navigator.vibrate?.(500)});
- db.ref("cardapio").once("value").then(s=>{if(!s.exists())db.ref("cardapio").set(JSON.stringify(M))});
-});
+ });
 
 /* bairros */
 const TX={"Nova Cidade":3,"Cidade Nova":7,"Cidade da Esperança":6,"Lagoa Nova":8,"Candelária":8,"Dix-Sept Rosado":7,"Bairro Nazaré":7,"Felipe Camarão":8,"Bom Pastor":8,"Avenida Seis":7};
@@ -498,4 +497,27 @@ const db2=document.createElement("dialog");document.body.append(db2);
 $("cart").addEventListener("click",e=>{if(!e.target.closest("[data-bai]"))return;
  db2.innerHTML="<h2>Escolha o bairro</h2>"+Object.keys(TX).map(n=>`<button class="full" data-b="${n}">${n}</button>`).join("")+`<button class="full" data-b="">Cancelar</button>`;db2.showModal()});
 db2.onclick=e=>{const b=e.target.dataset.b;if(b===undefined)return;db2.close();if(b){st.f.bairro=b;st.f.taxa=String(TX[b]);save();cart();draw()}};
+
+/* regras da loja */
+const agora=()=>{const d=new Date(new Date().toLocaleString("en-US",{timeZone:"America/Fortaleza"}));return{h:d.getHours(),w:d.getDay(),dia:d.toDateString()}};
+let LJ={};
+const manual=k=>LJ[k]&&LJ[k].dia==agora().dia?LJ[k].v:"auto";
+const aberta=()=>manual("loja")=="auto"?agora().h>=18:manual("loja")=="sim";
+const temChurras=()=>manual("churras")=="auto"?agora().w>=3&&agora().w<=6:manual("churras")=="sim";
+const CH={c:"Churrasco",s:[],items:["Carne","Língua","Porco","Filé de frango","Asa de frango","Queijo coalho","Coração de frango","Pão de alho","Cupim"].map(n=>({n,p:[n=="Cupim"||n=="Queijo coalho"?10:9],d:"",f:[],a:[]}))};
+const bl=document.createElement("button");bl.className="full";bl.textContent="🏪 Abrir loja e esgotados";$("link").after(bl);
+const dj=document.createElement("dialog");document.body.append(dj);
+const sel3=(k,t,au)=>`<label>${t}<select class="full" data-m="${k}">${[["auto",au],["sim","Aberto hoje"],["nao","Fechado hoje"]].map(([v,n])=>`<option value="${v}" ${manual(k)==v?"selected":""}>${n}</option>`).join("")}</select></label>`;
+const chk=(k,t)=>`<label class="c" style="display:block"><input type="checkbox" data-off="${esc(k)}" ${(LJ.off||[]).includes(k)?"checked":""}>${esc(t)}</label>`;
+bl.onclick=()=>{dj.innerHTML="<h2>Loja</h2>"+sel3("loja","Lanchonete","Automático (18h à 00h)")+sel3("churras","Churrasco","Automático (quarta a sábado)")+"<h2>Marque o que acabou</h2>"+M.map(g=>`<details><summary><b>${esc(g.c)}</b></summary>${chk(g.c,"Categoria inteira: não tem hoje")}${g.items.map(x=>chk(g.c+"|"+x.n,x.n+" (esgotado)")).join("")}</details>`).join("")+`<button class="pri full" data-f="1">Fechar</button>`;dj.showModal()};
+dj.onclick=e=>{if(e.target.dataset.f)dj.close()};
+dj.onchange=e=>{const t=e.target,d=t.dataset;
+ if(d.m)LJ[d.m]={v:t.value,dia:agora().dia};
+ else{const o=new Set(LJ.off||[]);t.checked?o.add(d.off):o.delete(d.off);LJ.off=[...o]}
+ db.ref("loja").set(LJ).catch(()=>aviso("Não salvou. Confira as regras e a internet."))};
+if(db)firebase.auth().onAuthStateChanged(u=>{
+ if(!u)return;
+ db.ref("loja").on("value",s=>{LJ=s.val()||{}});
+ db.ref("cardapio").once("value").then(s=>{const m=s.exists()?JSON.parse(s.val()):M;if(!m.some(g=>g.c==CH.c)){m.push(CH);db.ref("cardapio").set(JSON.stringify(m))}});
+});
 </script></body></html>

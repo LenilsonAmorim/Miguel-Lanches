@@ -18,15 +18,19 @@ label.c{display:inline-block;margin:4px 10px 4px 0}label.c input{width:auto;marg
 </style>
 <header>Miguel Lanches</header><div style="max-width:640px;margin:auto;padding:0 12px"><input id="busca" type="search" placeholder="🔍 Pesquisar qualquer produto"></div><nav id="nav"></nav><main id="menu">Carregando cardápio…</main>
 <div id="foot"><button id="ver" class="pri">Ver pedido</button></div>
-<dialog id="opt"></dialog><dialog id="ped"><h2>Seu pedido</h2><div id="cart"></div><input class="full" id="nome" placeholder="Seu nome" maxlength="40"><input class="full" id="fone" type="tel" placeholder="Telefone / WhatsApp" maxlength="20">
-<select class="full" id="tipo"><option>Entrega</option><option>Retirada</option></select><input class="full" id="end" placeholder="Rua, número e bairro" maxlength="120"><input class="full" id="ref" placeholder="Ponto de referência" maxlength="60">
-<select class="full" id="pag"><option>Pix</option><option>Dinheiro</option><option>Cartão</option></select><input class="full" id="troco" inputmode="decimal" placeholder="Troco para quanto?" maxlength="10">
-<p>A taxa de entrega é confirmada pela lanchonete.</p><button class="pri full" id="env">Enviar pedido</button><p id="av" role="status"></p><button class="full" id="volta">← Continuar comprando</button></dialog>
+<dialog id="opt"></dialog><dialog id="ped"><h2>Seu pedido</h2><div id="cart"></div><div class="tp" id="modo"><button data-t="Entrega">🛵 Entrega</button><button data-t="Retirada">🏪 Retirada</button></div>
+<div id="dados" hidden><input class="full" id="nome" placeholder="Seu nome (opcional)" maxlength="40">
+<div id="ent"><input class="full" id="end" placeholder="Endereço: rua e número (obrigatório)" maxlength="120"><button class="full" id="bai">Escolher bairro (obrigatório)</button><input class="full" id="ref" placeholder="Ponto de referência (opcional)" maxlength="60"></div>
+<select class="full" id="pag"><option value="">Forma de pagamento (obrigatório)</option><option>Pix</option><option>Dinheiro</option><option value="Cartão">Crédito/Débito</option></select><input class="full" id="troco" inputmode="decimal" placeholder="Troco para quanto?" maxlength="10" hidden>
+<button class="pri full" id="env">Enviar pedido</button></div><p id="av" role="status"></p><p id="zap"></p><button class="full" id="volta">← Continuar comprando</button></dialog>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
 const CFG={apiKey:"AIzaSyCOMdHRbzUC5-fwNhTIX1mCdc_FGKMCtos",authDomain:"miguel-lanches.firebaseapp.com",databaseURL:"https://miguel-lanches-default-rtdb.firebaseio.com",projectId:"miguel-lanches",appId:"1:560006857328:web:8f8372284262b2fe3e2ab5"};
 const $=i=>document.getElementById(i),R=v=>"R$ "+v.toFixed(2).replace(".",","),esc=s=>String(s).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
-let M=[],cart=[],enviando=false;
+let M=[],cart=[],enviando=false,tipo="",bairro="";
+const WHATS="5584987474960";
+const TX={"Nova Cidade":3,"Cidade Nova":7,"Cidade da Esperança":6,"Lagoa Nova":8,"Candelária":8,"Dix-Sept Rosado":7,"Bairro Nazaré":7,"Felipe Camarão":8,"Bom Pastor":8,"Avenida Seis":7};
+const itens=()=>cart.reduce((a,i)=>a+i.p*i.q,0),taxa=()=>tipo=="Entrega"?TX[bairro]||0:0;
 firebase.initializeApp(CFG);const db=firebase.database();
 let cat="",sel;
 const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
@@ -39,8 +43,8 @@ function menu(){
  $("menu").innerHTML=`<h2>${q?"Resultado da pesquisa":esc(cat)}</h2>`+(l.map(({g,it,a,b})=>`<div class="it" data-add="${a}_${b}" style="cursor:pointer"><div><b>${esc(it.n)}</b><small>${it.p.map((p,j)=>p>0?esc((g.s?.[j]||"")+" "+R(p)):"").filter(Boolean).join(" · ")}${it.d?" · "+esc(it.d):""}</small></div><button class="pri" aria-label="Adicionar">+</button></div>`).join("")||"<p>Nada encontrado.</p>");
 }
 function draw(){
- const t=cart.reduce((a,i)=>a+i.p*i.q,0);
- $("cart").innerHTML=cart.map((i,k)=>`<div class="it"><div><b>${i.q}x ${esc(i.n)} ${esc(i.s)}</b><small>${esc(i.e)} ${esc(i.o)}</small></div><span>${R(i.p*i.q)}</span><button data-m="${k}" aria-label="Tirar um">−</button></div>`).join("")+`<div class="tt"><span>Itens</span><span>${R(t)}</span></div>`;
+ const t=itens(),l=(n,v,c)=>`<div class="${c}"><span>${n}</span><span>${v}</span></div>`;
+ $("cart").innerHTML=cart.map((i,k)=>`<div class="it"><div><b>${i.q}x ${esc(i.n)} ${esc(i.s)}</b><small>${esc(i.e)} ${esc(i.o)}</small></div><span>${R(i.p*i.q)}</span><button data-m="${k}" aria-label="Tirar um">−</button></div>`).join("")+(taxa()?l("Itens",R(t),"it")+l("Taxa de entrega",R(taxa()),"it"):"")+l("Total",R(t+taxa()),"tt");
  $("ver").textContent=`Ver pedido (${cart.reduce((a,i)=>a+i.q,0)}) · ${R(t)}`;
 }
 $("busca").oninput=menu;
@@ -51,17 +55,25 @@ document.onclick=e=>{const b=e.target.closest("[data-add],button");if(!b)return;
  if(d.q)$("qt").textContent=Math.min(50,Math.max(1,+$("qt").textContent+ +d.q));
  if(d.ok){const{g,it}=sel,j=+$("tam").value;cart.push({c:g.c,n:it.n,s:g.s?.[j]||"",e:$("sab")?.value||"",o:$("obs").value.trim(),q:+$("qt").textContent,p:it.p[j]});$("opt").close();draw()}
  if(d.x)$("opt").close();
+ if(d.t){tipo=d.t;$("dados").hidden=false;$("ent").hidden=tipo!="Entrega";for(const m of $("modo").children)m.className=m.dataset.t==tipo?"on":"";draw()}
+ if(d.bairro){bairro=d.bairro;$("bai").textContent="Bairro: "+bairro;$("opt").close();draw()}
  if(d.m){if(!--cart[d.m].q)cart.splice(d.m,1);draw()}
 };
 $("ver").onclick=()=>{draw();$("ped").showModal()};
+$("bai").onclick=()=>{$("opt").innerHTML="<h2>Escolha o bairro</h2>"+Object.keys(TX).map(n=>`<button class="full" data-bairro="${n}">${n}</button>`).join("")+`<button class="full" data-x="1">Cancelar</button>`;$("opt").showModal()};
+$("pag").onchange=()=>{$("troco").hidden=$("pag").value!="Dinheiro"};
 $("volta").onclick=()=>$("ped").close();
-$("env").onclick=async()=>{const v=i=>$(i).value.trim(),av=m=>$("av").textContent=m;
+$("env").onclick=async()=>{const v=i=>$(i).value.trim(),av=m=>$("av").textContent=m,ent=tipo=="Entrega";
  if(enviando)return;
- if(!cart.length||!v("nome")||!v("fone")||(v("tipo")=="Entrega"&&!v("end")))return av("Escolha os itens e preencha nome, telefone e endereço.");
+ const falta=!cart.length?"os itens":ent&&!v("end")?"o endereço":ent&&!bairro?"o bairro":!v("pag")?"a forma de pagamento":"";
+ if(falta)return av("Falta "+falta+".");
+ const troco=v("pag")=="Dinheiro"?v("troco"):"",total=itens()+taxa(),pg=v("pag")=="Cartão"?"Crédito/Débito":v("pag");
+ const txt=["*Pedido - Miguel Lanches*",tipo.toUpperCase(),v("nome")&&"Nome: "+v("nome"),"",...cart.map(i=>`${i.q}x ${i.n} ${i.s} ${i.e}`.trim()+(i.o?` (${i.o})`:"")+" - "+R(i.p*i.q)),"",ent&&"Endereço: "+v("end"),ent&&"Bairro: "+bairro,ent&&v("ref")&&"Referência: "+v("ref"),ent&&"Taxa de entrega: "+R(taxa()),"Total: "+R(total),"Pagamento: "+pg,troco&&"Troco para: R$ "+troco].filter(x=>x!==false&&x!==undefined).join("\n").replace(/\n{3,}/g,"\n\n");
+ const url="https://wa.me/"+WHATS+"?text="+encodeURIComponent(txt);
  enviando=true;av("Enviando…");
- const t=setTimeout(()=>av("Sem conexão. Aguarde, não feche a página."),8000);
- try{await db.ref("online").push({nome:v("nome"),fone:v("fone"),tipo:v("tipo"),end:v("end"),ref:v("ref"),pag:v("pag"),troco:v("troco"),itens:cart.map(({p,...i})=>i),hora:firebase.database.ServerValue.TIMESTAMP});
-  cart=[];draw();av("✅ Pedido enviado! Aguarde a confirmação da lanchonete.")}catch(e){av("Não enviou. Chame no WhatsApp.")}
- clearTimeout(t);enviando=false};
+ const gravar=db.ref("online").push({nome:v("nome")||"Cliente",fone:"",tipo,end:ent?v("end"):"",bairro:ent?bairro:"",ref:ent?v("ref"):"",pag:v("pag"),troco,itens:cart.map(({p,...i})=>i),hora:firebase.database.ServerValue.TIMESTAMP}).catch(()=>{});
+ await Promise.race([gravar,new Promise(r=>setTimeout(r,4000))]);
+ cart=[];draw();av("Envie a mensagem no WhatsApp para confirmar o pedido.");
+ $("zap").innerHTML=`<a href="${url}">Abrir WhatsApp</a>`;location.href=url;enviando=false};
 draw();
 </script></html>

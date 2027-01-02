@@ -216,6 +216,7 @@ const sel=(k,o)=>`<select class="full" data-f="${k}">${o.map(v=>`<option ${st.f[
 function cart(){
  st.f.tipo??="";st.f.pag??="";if(st.f.tipo=="Retirada"&&!st.f.pag){st.f.pag="No local";st.f.auto=1}st.f.larg??="58 mm";
  $("cart").innerHTML=`<h2>Novo pedido</h2><div class="tp">${["Retirada","Entrega","Mesa"].map(v=>`<button data-tipo="${v}" aria-pressed="${st.f.tipo==v}" class="${st.f.tipo==v?"on":st.f.tipo?"off":""}">${v}</button>`).join("")}</div>`+(st.cart.length?st.cart.map((i,k)=>`<div class="it"><div><b>${i.q}x ${esc(i.n)}</b><small>${esc([i.e,i.o].filter(Boolean).join(" · "))}</small>${R(i.p*i.q)}</div><button data-q="${k}" data-d="-1">−</button><button data-q="${k}" data-d="1">+</button></div>`).join(""):"<p>Pedido vazio. Toque no + para adicionar.</p>")+
+ (st.f.tipo=="Entrega"?`<button class="full" data-bai>${st.f.bairro?"Bairro: "+esc(st.f.bairro):"Escolher bairro"}</button>`:"")+
  F.map(([k,t])=>`<input data-f="${k}" ${k=="taxa"?'inputmode="decimal"':""} placeholder="${t}" value="${esc(st.f[k]||"")}">`).join("")+
  `<select class="full" data-f="pag" aria-label="Forma de pagamento"><option value="">Forma de pagamento (obrigatório)</option>${["Pix","Dinheiro","Cartão","No local"].map(v=>`<option value="${v}" ${st.f.pag==v?"selected":""}>${v=="No local"?"Pagar no local":v}</option>`).join("")}</select>`+`<div class="tp" id="px">${[["sim","Pix pago"],["nao","Pix não pago"]].map(([v,n])=>`<button data-pago="${v}" class="${st.f.pago==v?"on":st.f.pago?"off":""}">${n}</button>`).join("")}</div>`+`<input data-f="troco" inputmode="decimal" placeholder="Quanto o cliente vai dar? (R$)" aria-label="Valor em dinheiro do cliente" value="${esc(st.f.troco||"")}"><h2 id="tr"></h2><h2 id="tot">Total: ${R(sum()+fee())}</h2><button class="pri full" data-r>Revisar pedido</button>
  <button class="full" data-x>Voltar</button>`;
@@ -274,7 +275,7 @@ function cupom(){
   t.push(f.pag=="Pix"&&f.pago=="sim"?quebra("JA PAGO - NAO COBRAR"):" ** A COBRAR **");
   if(f.pag=="Dinheiro"&&dinheiro()>0)t.push(val("PAGA COM",dinheiro()),val("TROCO",dinheiro()-tot));
  }
- if(ent)t.push(sep,...f.end.trim().split(/[\s,;.-]*(?=\bref\b)|\n/i).filter(Boolean).map(x=>quebra(x.toUpperCase())));
+ if(ent)t.push(sep,...[...f.end.trim().split(/[\s,;.-]*(?=\bref\b)|\n/i),f.bairro||""].filter(Boolean).map(x=>quebra(x.toUpperCase())));
  return t.join("\n");
 }
 let usbDev;
@@ -463,7 +464,7 @@ const bt=document.createElement("button");bt.className="pri full";bt.hidden=true
 const dl=document.createElement("dialog");document.body.append(dl);
 function verOnline(){
  const l=Object.entries(onl);bt.hidden=!l.length;bt.textContent="🔔 Pedidos online: "+l.length;
- dl.innerHTML="<h2>Pedidos online</h2>"+l.map(([k,o])=>`<p><b>${esc(o.nome)}</b> · ${esc(o.fone)} · ${esc(o.tipo)}<br>${Object.values(o.itens||{}).map(i=>esc(i.q+"x "+i.n+" "+i.s+" "+i.e+(i.o?" ("+i.o+")":""))).join("<br>")}</p><button class="pri full" data-ok="${esc(k)}">Aceitar</button><button class="full" data-no="${esc(k)}">Recusar</button>`).join("")+`<button class="full" data-x="1">Fechar</button>`;
+ dl.innerHTML="<h2>Pedidos online</h2>"+l.map(([k,o])=>`<p><b>${esc(o.nome)}</b> · ${esc(o.tipo)}<br>${Object.values(o.itens||{}).map(i=>esc(i.q+"x "+i.n+" "+i.s+" "+i.e+(i.o?" ("+i.o+")":""))).join("<br>")}</p><button class="pri full" data-ok="${esc(k)}">Aceitar</button><button class="full" data-no="${esc(k)}">Recusar</button>`).join("")+`<button class="full" data-x="1">Fechar</button>`;
 }
 bt.onclick=()=>{verOnline();dl.showModal()};
 dl.onclick=async e=>{
@@ -480,7 +481,7 @@ dl.onclick=async e=>{
   itens.push({n:pre+it.n+(g.s.length?" ("+g.s[j]+")":""),e:(it.f||[]).includes(i.e)?i.e:"",o:String(i.o||""),p:Math.round(it.p[j]*100),q});
  }
  st.cart=itens;
- st.f={larg:st.f.larg,nome:o.nome,tipo:o.tipo=="Retirada"?"Retirada":"Entrega",pag:o.pag,troco:o.troco,end:o.end+(o.ref?", Ref: "+o.ref:"")+"\nTel: "+o.fone};
+ st.f={larg:st.f.larg,nome:o.nome,tipo:o.tipo=="Retirada"?"Retirada":"Entrega",pag:o.pag,troco:o.troco,taxa:String(TX[o.bairro]||""),end:(o.end||"")+(o.bairro?"\n"+o.bairro:"")+(o.ref?", Ref: "+o.ref:"")};
  save();draw();cart();$("cart").showModal();db.ref("online/"+k).remove();
  if(fora.length)aviso("Itens fora do cardápio, confira com o cliente: "+fora.join(", "));
 };
@@ -490,4 +491,11 @@ if(db)firebase.auth().onAuthStateChanged(u=>{
  db.ref("online").on("value",s=>{const n=Object.keys(onl).length;onl=s.val()||{};verOnline();if(Object.keys(onl).length>n)navigator.vibrate?.(500)});
  db.ref("cardapio").once("value").then(s=>{if(!s.exists())db.ref("cardapio").set(JSON.stringify(M))});
 });
+
+/* bairros */
+const TX={"Nova Cidade":3,"Cidade Nova":7,"Cidade da Esperança":6,"Lagoa Nova":8,"Candelária":8,"Dix-Sept Rosado":7,"Bairro Nazaré":7,"Felipe Camarão":8,"Bom Pastor":8,"Avenida Seis":7};
+const db2=document.createElement("dialog");document.body.append(db2);
+$("cart").addEventListener("click",e=>{if(!e.target.closest("[data-bai]"))return;
+ db2.innerHTML="<h2>Escolha o bairro</h2>"+Object.keys(TX).map(n=>`<button class="full" data-b="${n}">${n}</button>`).join("")+`<button class="full" data-b="">Cancelar</button>`;db2.showModal()});
+db2.onclick=e=>{const b=e.target.dataset.b;if(b===undefined)return;db2.close();if(b){st.f.bairro=b;st.f.taxa=String(TX[b]);save();cart();draw()}};
 </script></body></html>

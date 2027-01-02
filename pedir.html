@@ -21,7 +21,7 @@ label.c{display:inline-block;margin:4px 10px 4px 0}label.c input{width:auto;marg
 <dialog id="opt"></dialog><dialog id="ped"><h2>Seu pedido</h2><div id="cart"></div><div class="tp" id="modo"><button data-t="Entrega">🛵 Entrega</button><button data-t="Retirada">🏪 Retirada</button></div>
 <div id="dados" hidden><input class="full" id="nome" placeholder="Seu nome (opcional)" maxlength="40">
 <div id="ent"><input class="full" id="end" placeholder="Endereço: rua e número (obrigatório)" maxlength="120"><button class="full" id="bai">Escolher bairro (obrigatório)</button><input class="full" id="ref" placeholder="Ponto de referência (opcional)" maxlength="60"></div>
-<select class="full" id="pag"><option value="">Forma de pagamento (obrigatório)</option><option>Pix</option><option>Dinheiro</option><option value="Cartão">Crédito/Débito</option></select><input class="full" id="troco" inputmode="decimal" placeholder="Troco para quanto?" maxlength="10" hidden>
+<select class="full" id="pag"><option value="">Forma de pagamento (obrigatório)</option><option>Pix</option><option>Dinheiro</option><option value="Cartão">Crédito/Débito</option></select><input class="full" id="troco" inputmode="decimal" placeholder="Quanto vai pagar em dinheiro? (obrigatório)" maxlength="10" hidden>
 <button class="pri full" id="env">Enviar pedido</button></div><p id="av" role="status"></p><p id="zap"></p><button class="full" id="volta">← Continuar comprando</button></dialog>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
@@ -86,10 +86,15 @@ $("env").onclick=async()=>{const v=i=>$(i).value.trim(),av=m=>$("av").textConten
  const sem=cart.filter(i=>fora(i.c,i.n)).map(i=>i.n);
  if(sem.length)return av("Tire do pedido (indisponível): "+sem.join(", "));
  const troco=v("pag")=="Dinheiro"?v("troco"):"",total=itens()+taxa(),pg=v("pag")=="Cartão"?"Crédito/Débito":v("pag");
- const txt=["*Pedido - Miguel Lanches*",tipo.toUpperCase(),v("nome")&&"Nome: "+v("nome"),"",...cart.map(i=>`${i.q}x ${i.n} ${i.s} ${i.e}`.trim()+(i.o?` (${i.o})`:"")+" - "+R(i.p*i.q)),"",ent&&"Endereço: "+v("end"),ent&&"Bairro: "+bairro,ent&&v("ref")&&"Referência: "+v("ref"),ent&&"Taxa de entrega: "+R(taxa()),"Total: "+R(total),"Pagamento: "+pg,troco&&"Troco para: R$ "+troco].filter(x=>x!==false&&x!==undefined).join("\n").replace(/\n{3,}/g,"\n\n");
+ const txt=["*Pedido #"+String(num).padStart(2,"0")+" - Miguel Lanches*",tipo.toUpperCase(),v("nome")&&"Nome: "+v("nome"),"",...cart.map(i=>`${i.q}x ${i.n} ${i.s} ${i.e}`.trim()+(i.o?` (${i.o})`:"")+" - "+R(i.p*i.q)),"",ent&&"Endereço: "+v("end"),ent&&"Bairro: "+bairro,ent&&v("ref")&&"Referência: "+v("ref"),ent&&"Taxa de entrega: "+R(taxa()),"Total: "+R(total),"Pagamento: "+pg,troco&&"Vai pagar com: R$ "+troco].filter(x=>x!==false&&x!==undefined).join("\n").replace(/\n{3,}/g,"\n\n");
  const url="https://wa.me/"+WHATS+"?text="+encodeURIComponent(txt);
+ if(v("pag")=="Dinheiro"){const t=v("troco").replace("R$","").trim(),val=parseFloat(t.includes(",")?t.replace(/\./g,"").replace(",","."):t)||0;
+  if(val<total)return av("Informe quanto vai pagar em dinheiro (no mínimo "+R(total)+").")}
  enviando=true;av("Enviando…");
- const gravar=db.ref("online").push({nome:v("nome")||"Cliente",fone:"",tipo,end:ent?v("end"):"",bairro:ent?bairro:"",ref:ent?v("ref"):"",pag:v("pag"),troco,itens:cart.map(({p,...i})=>i),hora:firebase.database.ServerValue.TIMESTAMP}).catch(()=>{});
+ let num;
+ try{const r=await Promise.race([db.ref("num").transaction(n=>(n||0)+1),new Promise((_,x)=>setTimeout(x,8000))]);if(!r.committed)throw 0;num=r.snapshot.val()}
+ catch(e){enviando=false;return av("Não consegui gerar o número do pedido. Confira a internet e tente de novo.")}
+ const gravar=db.ref("online").push({num,nome:v("nome")||"Cliente",fone:"",tipo,end:ent?v("end"):"",bairro:ent?bairro:"",ref:ent?v("ref"):"",pag:v("pag"),troco,itens:cart.map(({p,...i})=>i),hora:firebase.database.ServerValue.TIMESTAMP}).catch(()=>{});
  await Promise.race([gravar,new Promise(r=>setTimeout(r,4000))]);
  cart=[];draw();av("Envie a mensagem no WhatsApp para confirmar o pedido.");
  $("zap").innerHTML=`<a href="${url}">Abrir WhatsApp</a>`;location.href=url;enviando=false};

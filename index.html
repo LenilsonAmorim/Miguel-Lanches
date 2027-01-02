@@ -332,8 +332,7 @@ async function concluir(){
  if(!db||!user||!online)return aviso("Sem internet. O pedido continua aqui: tente de novo quando conectar.");
  enviando=true;
  try{
-  const r=await db.ref("num").transaction(n=>Math.max(n||0,st.num-1)+1);
-  st.num=r.snapshot.val();
+  st.num=st.f.num||(await db.ref("num").transaction(n=>(n||0)+1)).snapshot.val();
   const t=cupom(),o={num:st.num,data:new Date().toLocaleString("pt-BR"),status:"Em aberto",nome:st.f.nome||"",tipo:st.f.tipo,total:sum()+fee(),txt:t};
   db.ref("pedidos/p"+o.num).set(o).catch(()=>aviso("O pedido nº "+o.num+" não foi salvo na nuvem. Confira as regras."));
   st.num++;st.cart=[];st.f={larg:st.f.larg};save();
@@ -481,7 +480,8 @@ dl.onclick=async e=>{
   itens.push({n:pre+it.n+(g.s.length?" ("+g.s[j]+")":""),e:(it.f||[]).includes(i.e)?i.e:"",o:String(i.o||""),p:Math.round(it.p[j]*100),q});
  }
  st.cart=itens;
- st.f={larg:st.f.larg,nome:o.nome,tipo:o.tipo=="Retirada"?"Retirada":"Entrega",pag:o.pag,troco:o.troco,taxa:String(TX[o.bairro]||""),end:(o.end||"")+(o.bairro?"\n"+o.bairro:"")+(o.ref?", Ref: "+o.ref:"")};
+ if(o.num)st.num=o.num;
+ st.f={larg:st.f.larg,num:o.num,nome:o.nome,tipo:o.tipo=="Retirada"?"Retirada":"Entrega",pag:o.pag,troco:o.troco,taxa:String(TX[o.bairro]||""),end:(o.end||"")+(o.bairro?"\n"+o.bairro:"")+(o.ref?", Ref: "+o.ref:"")};
  save();draw();cart();$("cart").showModal();db.ref("online/"+k).remove();
  if(fora.length)aviso("Itens fora do cardápio, confira com o cliente: "+fora.join(", "));
 };
@@ -509,8 +509,16 @@ const bl=document.createElement("button");bl.className="full";bl.textContent="�
 const dj=document.createElement("dialog");document.body.append(dj);
 const sel3=(k,t,au)=>`<label>${t}<select class="full" data-m="${k}">${[["auto",au],["sim","Aberto hoje"],["nao","Fechado hoje"]].map(([v,n])=>`<option value="${v}" ${manual(k)==v?"selected":""}>${n}</option>`).join("")}</select></label>`;
 const chk=(k,t)=>`<label class="c" style="display:block"><input type="checkbox" data-off="${esc(k)}" ${(LJ.off||[]).includes(k)?"checked":""}>${esc(t)}</label>`;
-bl.onclick=()=>{dj.innerHTML="<h2>Loja</h2>"+sel3("loja","Lanchonete","Automático (18h à 00h)")+sel3("churras","Churrasco","Automático (quarta a sábado)")+"<h2>Marque o que acabou</h2>"+M.map(g=>`<details><summary><b>${esc(g.c)}</b></summary>${chk(g.c,"Categoria inteira: não tem hoje")}${g.items.map(x=>chk(g.c+"|"+x.n,x.n+" (esgotado)")).join("")}</details>`).join("")+`<button class="pri full" data-f="1">Fechar</button>`;dj.showModal()};
-dj.onclick=e=>{if(e.target.dataset.f)dj.close()};
+bl.onclick=()=>{dj.innerHTML="<h2>Loja</h2>"+sel3("loja","Lanchonete","Automático (18h à 00h)")+sel3("churras","Churrasco","Automático (quarta a sábado)")+"<h2>Marque o que acabou</h2>"+M.map(g=>`<details><summary><b>${esc(g.c)}</b></summary>${chk(g.c,"Categoria inteira: não tem hoje")}${g.items.map(x=>chk(g.c+"|"+x.n,x.n+" (esgotado)")).join("")}</details>`).join("")+`<button class="full" data-z="1">🔢 Zerar numeração (começar do 01)</button><button class="pri full" data-f="1">Fechar</button>`;dj.showModal()};
+dj.onclick=async e=>{const d=e.target.dataset;if(d.f)return dj.close();if(!d.z)return;
+ dj.close();
+ if(Object.keys(onl).length)return aviso("Aceite ou recuse os pedidos online antes de zerar.");
+ if(!online)return aviso("Sem internet.");
+ if(!await aviso("Zerar a numeração? Os pedidos atuais saem das listas Pedidos e Histórico e ficam guardados em 'arquivo' no Firebase. Finalize os pedidos em aberto antes.",true))return;
+ try{const s=await db.ref("pedidos").once("value");
+  if(s.exists())await db.ref("arquivo/"+Date.now()).set(s.val());
+  await db.ref().update({pedidos:null,num:null});st.num=1;delete st.f.num;save();aviso("Pronto. O próximo pedido será o 01.")}
+ catch(e){aviso("Não consegui zerar. Confira a internet e as regras.")}};
 dj.onchange=e=>{const t=e.target,d=t.dataset;
  if(d.m)LJ[d.m]={v:t.value,dia:agora().dia};
  else{const o=new Set(LJ.off||[]);t.checked?o.add(d.off):o.delete(d.off);LJ.off=[...o]}

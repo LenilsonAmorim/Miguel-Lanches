@@ -36,7 +36,7 @@ function menu(){
  $("nav").innerHTML=M.map((g,a)=>`<button class="${g.c==cat?"on":""}" data-c="${a}">${esc(g.c)}</button>`).join("");
  const q=norm($("busca").value.trim());
  const l=M.flatMap((g,a)=>g.items.map((it,b)=>({g,it,a,b}))).filter(x=>q?norm(x.g.c+" "+x.it.n+" "+(x.it.d||"")).includes(q):x.g.c==cat);
- $("menu").innerHTML=`<h2>${q?"Resultado da pesquisa":esc(cat)}</h2>`+(l.map(({g,it,a,b})=>`<div class="it"><div><b>${esc(it.n)}</b><small>${it.p.map((p,j)=>p>0?esc((g.s?.[j]||"")+" "+R(p)):"").filter(Boolean).join(" · ")}${it.d?" · "+esc(it.d):""}</small></div><button class="pri" data-add="${a}_${b}" aria-label="Adicionar">+</button></div>`).join("")||"<p>Nada encontrado.</p>");
+ $("menu").innerHTML=`<h2>${q?"Resultado da pesquisa":esc(cat)}</h2>`+(l.map(({g,it,a,b})=>`<div class="it" data-add="${a}_${b}" style="cursor:pointer"><div><b>${esc(it.n)}</b><small>${it.p.map((p,j)=>p>0?esc((g.s?.[j]||"")+" "+R(p)):"").filter(Boolean).join(" · ")}${it.d?" · "+esc(it.d):""}</small></div><button class="pri" aria-label="Adicionar">+</button></div>`).join("")||"<p>Nada encontrado.</p>");
 }
 function draw(){
  const t=cart.reduce((a,i)=>a+i.p*i.q,0);
@@ -44,11 +44,12 @@ function draw(){
  $("ver").textContent=`Ver pedido (${cart.reduce((a,i)=>a+i.q,0)}) · ${R(t)}`;
 }
 $("busca").oninput=menu;
-document.onclick=e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+document.onclick=e=>{const b=e.target.closest("[data-add],button");if(!b)return;const d=b.dataset;
  if(d.c){cat=M[d.c].c;$("busca").value="";menu();scrollTo(0,0)}
  if(d.add){const[a,c]=d.add.split("_"),g=M[a],it=g.items[c];sel={g,it};
-  $("opt").innerHTML=`<h2>${esc(it.n)}</h2><small>${esc(it.d||"")}</small><select class="full" id="tam">${it.p.map((p,j)=>p>0?`<option value="${j}">${esc(g.s?.[j]||"")} ${R(p)}</option>`:"").join("")}</select>${it.f?.length?`<select class="full" id="sab">${it.f.map(x=>`<option>${esc(x)}</option>`).join("")}</select>`:""}<input class="full" id="obs" placeholder="Observação (ex.: sem cebola)" maxlength="80"><button class="pri full" data-ok="1">Adicionar</button><button class="full" data-x="1">Voltar</button>`;$("opt").showModal()}
- if(d.ok){const{g,it}=sel,j=+$("tam").value;cart.push({c:g.c,n:it.n,s:g.s?.[j]||"",e:$("sab")?.value||"",o:$("obs").value.trim(),q:1,p:it.p[j]});$("opt").close();draw()}
+  $("opt").innerHTML=`<h2>${esc(it.n)}</h2><small>${esc(it.d||"")}</small><select class="full" id="tam">${it.p.map((p,j)=>p>0?`<option value="${j}">${esc(g.s?.[j]||"")} ${R(p)}</option>`:"").join("")}</select>${it.f?.length?`<select class="full" id="sab">${it.f.map(x=>`<option>${esc(x)}</option>`).join("")}</select>`:""}<input class="full" id="obs" placeholder="Observação (ex.: sem cebola)" maxlength="80"><div class="tp" style="align-items:center"><button data-q="-1" aria-label="Menos">−</button><b id="qt" style="flex:1;text-align:center">1</b><button data-q="1" aria-label="Mais">+</button></div><button class="pri full" data-ok="1">Adicionar ao pedido</button><button class="full" data-x="1">Cancelar</button>`;$("opt").showModal()}
+ if(d.q)$("qt").textContent=Math.min(50,Math.max(1,+$("qt").textContent+ +d.q));
+ if(d.ok){const{g,it}=sel,j=+$("tam").value;cart.push({c:g.c,n:it.n,s:g.s?.[j]||"",e:$("sab")?.value||"",o:$("obs").value.trim(),q:+$("qt").textContent,p:it.p[j]});$("opt").close();draw()}
  if(d.x)$("opt").close();
  if(d.m){if(!--cart[d.m].q)cart.splice(d.m,1);draw()}
 };

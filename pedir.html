@@ -1,0 +1,30 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Miguel Lanches · Pedir</title>
+<style>body{margin:0;font-family:system-ui;background:#f4efe2;color:#17130e}header{background:#17130e;color:#e0ac3c;padding:18px;text-align:center;font:italic bold 28px serif;border-bottom:4px solid #b5070f}main{padding:14px;max-width:560px;margin:auto}.i{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #d5c8aa}small{display:block;color:#665}button,select,input{font:inherit;padding:12px;border-radius:8px;border:1px solid #cbb;box-sizing:border-box}button{background:#b5070f;color:#fff;font-weight:bold}.f{width:100%;margin:5px 0}</style>
+<header>Miguel Lanches</header><main><div id="menu">Carregando cardápio…</div><h2>Seu pedido</h2><div id="cart"></div>
+<input class="f" id="nome" placeholder="Seu nome" maxlength="40"><input class="f" id="fone" type="tel" placeholder="Telefone / WhatsApp" maxlength="20">
+<select class="f" id="tipo"><option>Entrega</option><option>Retirada</option></select><input class="f" id="end" placeholder="Rua, número e bairro" maxlength="120"><input class="f" id="ref" placeholder="Ponto de referência" maxlength="60">
+<select class="f" id="pag"><option>Pix</option><option>Dinheiro</option><option>Cartão</option></select><input class="f" id="troco" inputmode="decimal" placeholder="Troco para quanto?" maxlength="10">
+<p>A taxa de entrega é confirmada pela lanchonete.</p><button class="f" id="env">Enviar pedido</button><p id="av" role="status"></p></main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+const CFG={apiKey:"AIzaSyCOMdHRbzUC5-fwNhTIX1mCdc_FGKMCtos",authDomain:"miguel-lanches.firebaseapp.com",databaseURL:"https://miguel-lanches-default-rtdb.firebaseio.com",projectId:"miguel-lanches",appId:"1:560006857328:web:8f8372284262b2fe3e2ab5"};
+const $=i=>document.getElementById(i),R=v=>"R$ "+v.toFixed(2).replace(".",","),esc=s=>String(s).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
+let M=[],cart=[],enviando=false;
+firebase.initializeApp(CFG);const db=firebase.database();
+db.ref("cardapio").on("value",s=>{try{M=JSON.parse(s.val())||[]}catch(e){M=[]}
+ $("menu").innerHTML=M.map((g,a)=>`<h2>${esc(g.c)}</h2>`+g.items.map((it,b)=>`<div class="i"><div><b>${esc(it.n)}</b><small>${esc(it.d||"")}</small>${it.f?.length?`<select id="f${a}_${b}">${it.f.map(x=>`<option>${esc(x)}</option>`).join("")}</select>`:""}</div><div>${it.p.map((p,j)=>p>0?`<button data-a="${a}" data-b="${b}" data-j="${j}">${esc(g.s?.[j]||"+")} ${R(p)}</button> `:"").join("")}</div></div>`).join("")).join("")||"Cardápio indisponível. Chame no WhatsApp."},()=>$("menu").textContent="Cardápio indisponível. Chame no WhatsApp.");
+function draw(){$("cart").innerHTML=cart.map((i,k)=>`<div class="i"><div><b>${i.q}x ${esc(i.n)} ${esc(i.s)}</b><small>${esc(i.e)}</small><input data-o="${k}" placeholder="Observação" maxlength="80" value="${esc(i.o)}"></div><div>${R(i.p*i.q)} <button data-m="${k}">−</button></div></div>`).join("")+`<h3>Itens: ${R(cart.reduce((a,i)=>a+i.p*i.q,0))}</h3>`}
+document.onclick=e=>{const d=e.target.dataset;
+ if(d.a){const g=M[d.a],it=g.items[d.b],s=g.s?.[d.j]||"",x=$("f"+d.a+"_"+d.b)?.value||"",y=cart.find(i=>i.c==g.c&&i.n==it.n&&i.s==s&&i.e==x);y?y.q++:cart.push({c:g.c,n:it.n,s,e:x,o:"",q:1,p:it.p[d.j]});draw()}
+ if(d.m){if(!--cart[d.m].q)cart.splice(d.m,1);draw()}};
+document.oninput=e=>{const k=e.target.dataset.o;if(k)cart[k].o=e.target.value};
+$("env").onclick=async()=>{const v=i=>$(i).value.trim(),av=m=>$("av").textContent=m;
+ if(enviando)return;
+ if(!cart.length||!v("nome")||!v("fone")||(v("tipo")=="Entrega"&&!v("end")))return av("Escolha os itens e preencha nome, telefone e endereço.");
+ enviando=true;av("Enviando…");
+ const t=setTimeout(()=>av("Sem conexão. Aguarde, não feche a página."),8000);
+ try{await db.ref("online").push({nome:v("nome"),fone:v("fone"),tipo:v("tipo"),end:v("end"),ref:v("ref"),pag:v("pag"),troco:v("troco"),itens:cart.map(({p,...i})=>i),hora:firebase.database.ServerValue.TIMESTAMP});
+  cart=[];draw();av("✅ Pedido enviado! Aguarde a confirmação da lanchonete.")}catch(e){av("Não enviou. Chame no WhatsApp.")}
+ clearTimeout(t);enviando=false};
+draw();
+</script></html>

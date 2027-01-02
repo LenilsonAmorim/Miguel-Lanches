@@ -456,4 +456,38 @@ if(window.firebase){
  firebase.auth().onAuthStateChanged(u=>{user=u;$("gate").hidden=!!u;if(!u){st.ligado=false;save()}else{st.ligado=true;save();Object.keys(st.out||{}).forEach(mandar)}escutar();sincronizar();status()});
 }
 status();
+
+/* pedidos online */
+let onl={};
+const bt=document.createElement("button");bt.className="pri full";bt.hidden=true;$("link").after(bt);
+const dl=document.createElement("dialog");document.body.append(dl);
+function verOnline(){
+ const l=Object.entries(onl);bt.hidden=!l.length;bt.textContent="🔔 Pedidos online: "+l.length;
+ dl.innerHTML="<h2>Pedidos online</h2>"+l.map(([k,o])=>`<p><b>${esc(o.nome)}</b> · ${esc(o.fone)} · ${esc(o.tipo)}<br>${Object.values(o.itens||{}).map(i=>esc(i.q+"x "+i.n+" "+i.s+" "+i.e+(i.o?" ("+i.o+")":""))).join("<br>")}</p><button class="pri full" data-ok="${esc(k)}">Aceitar</button><button class="full" data-no="${esc(k)}">Recusar</button>`).join("")+`<button class="full" data-x="1">Fechar</button>`;
+}
+bt.onclick=()=>{verOnline();dl.showModal()};
+dl.onclick=async e=>{
+ const d=e.target.dataset;if(d.x)return dl.close();
+ const k=d.ok||d.no,o=onl[k];if(!o)return;
+ dl.close();
+ if(d.no){if(await aviso("Recusar o pedido de "+o.nome+"? Avise o cliente.",true))db.ref("online/"+k).remove();return}
+ if(st.cart.length&&!await aviso("Já existe um pedido sendo anotado. Substituir?",true))return;
+ const itens=[],fora=[];
+ for(const i of Object.values(o.itens||{})){
+  const g=M.find(g=>g.c==i.c),it=g?.items.find(x=>x.n==i.n),j=i.s?g?.s.indexOf(i.s):0,q=Math.min(50,Math.max(1,parseInt(i.q)||1));
+  if(!it||!(it.p[j]>0)){fora.push(i.n);continue}
+  const pre=g.c.startsWith("Pizza")?"Pizza ":g.c.startsWith("Past")?"Pastel ":"";
+  itens.push({n:pre+it.n+(g.s.length?" ("+g.s[j]+")":""),e:(it.f||[]).includes(i.e)?i.e:"",o:String(i.o||""),p:Math.round(it.p[j]*100),q});
+ }
+ st.cart=itens;
+ st.f={larg:st.f.larg,nome:o.nome,tipo:o.tipo=="Retirada"?"Retirada":"Entrega",pag:o.pag,troco:o.troco,end:o.end+(o.ref?", Ref: "+o.ref:"")+"\nTel: "+o.fone};
+ save();draw();cart();$("cart").showModal();db.ref("online/"+k).remove();
+ if(fora.length)aviso("Itens fora do cardápio, confira com o cliente: "+fora.join(", "));
+};
+if(db)firebase.auth().onAuthStateChanged(u=>{
+ db.ref("online").off();onl={};verOnline();
+ if(!u)return;
+ db.ref("online").on("value",s=>{const n=Object.keys(onl).length;onl=s.val()||{};verOnline();if(Object.keys(onl).length>n)navigator.vibrate?.(500)});
+ db.ref("cardapio").once("value").then(s=>{if(!s.exists())db.ref("cardapio").set(JSON.stringify(M))});
+});
 </script></body></html>
